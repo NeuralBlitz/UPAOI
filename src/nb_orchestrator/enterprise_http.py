@@ -6,6 +6,8 @@ OIDC issuer key lifecycle management. No OAuth flows or tokens are logged.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
+from contextlib import asynccontextmanager
 from fastapi import Request
 
 from .enterprise_auth import AuthenticationDenied
@@ -14,15 +16,24 @@ from .enterprise_gateway import AuthorizationDenied, EnterpriseGateway
 from .enterprise_quota import AdmissionQuotaExceeded
 
 
-def create_app(gateway: EnterpriseGateway, *, max_body_bytes: int = 4096):
+def create_app(gateway: EnterpriseGateway, *, max_body_bytes: int = 4096,
+               cleanup: Callable[[], None] | None = None):
     from fastapi import FastAPI, HTTPException
     from fastapi.responses import JSONResponse
     from starlette.concurrency import run_in_threadpool
 
     if not 256 <= max_body_bytes <= 65536:
         raise ValueError("HTTP body limit must be bounded")
-    app = FastAPI(title="UPAOI Read-only Enterprise Pilot", version="0.4.1", docs_url=None,
-                  redoc_url=None, openapi_url=None)
+    @asynccontextmanager
+    async def lifespan(_app):
+        try:
+            yield
+        finally:
+            if cleanup is not None:
+                cleanup()
+
+    app = FastAPI(title="UPAOI Read-only Enterprise Pilot", version="0.4.6", docs_url=None,
+                  redoc_url=None, openapi_url=None, lifespan=lifespan)
 
     @app.middleware("http")
     async def do_not_cache(request: Request, call_next):
