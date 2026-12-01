@@ -110,3 +110,18 @@ python -m compileall -q src
 - This is **synthetic HTTP** testing. No independently provisioned real GitHub,
   Notion or IdP staging credentials have been used. Provider-side logs are not
   included and release approval remains false.
+
+
+## v0.4.8 — M3.6 independently signed offline review
+
+- Baseline v0.4.7: **194/194** local tests passing.
+- New offline reviewer attestation tests cover pinned Ed25519 signature,
+  source-policy binding, three required provider records, digest tampering,
+  time window, untrusted signer, duplicate JSON keys, private input paths
+  and safe CLI redaction.
+- New `upaoi preflight-reconcile` CLI consumes private 0600 evidence files;
+  no provider networking or signing key is present in the runtime.
+- A signature authenticates a *review assertion*, not underlying provider
+  log authenticity; all test reviewer signatures and provider entries are
+  synthetic. Output always has `release_approved=false`.
+- **M3 staging acceptance and production deployment remain unverified.**

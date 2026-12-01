@@ -1,4 +1,4 @@
-# NeuralBlitz UPAOI — governed agent orchestration Enterprise Pilot Candidate v0.4.6
+# NeuralBlitz UPAOI — governed agent orchestration Enterprise Pilot Candidate v0.4.8
 
 [![Test UPAOI](https://github.com/NeuralBlitz/UPAOI/actions/workflows/ci.yml/badge.svg)](https://github.com/NeuralBlitz/UPAOI/actions/workflows/ci.yml)
 
@@ -80,7 +80,7 @@ Use `upaoi agents` to exercise the two-step pipeline and inspect accepted output
 
 ## Development workflow
 
-`main` includes the merged v0.3 security and agent-handoff implementation ([PR #2](https://github.com/NeuralBlitz/UPAOI/pull/2)). The enterprise v0.4 gateway and M3.1–M3.3 controls are merged through v0.4.5 on `main`, but are not deployed or certified. Improvements are proposed on new branches and verified through CI before merging. Do not merge into `main` or deploy production changes without explicit authorization.
+`main` includes the merged v0.3 security and agent-handoff implementation ([PR #2](https://github.com/NeuralBlitz/UPAOI/pull/2)). The enterprise v0.4 gateway and M3.1–M3.5 controls are merged through v0.4.7 on `main`, but are not deployed or certified. Improvements are proposed on new branches and verified through CI before merging. Do not merge into `main` or deploy production changes without explicit authorization.
 
 ## Repository layout
 
@@ -218,3 +218,21 @@ The output is always marked `PENDING_INDEPENDENT_PROVIDER_LOG_CORRELATION`.
 not an authorization to deploy. The 194-test local regression suite is
 simulated, not an actual credentialed provider run. See
 [M3.5 provider request-correlation runbook](docs/m3-provider-correlation.md).
+
+
+## M3.6 — independent reviewer assertion verification (v0.4.8)
+
+`upaoi preflight-reconcile --observation-file <private-file> --review-file <private-file>`
+verifies a separately signed Ed25519 reviewer assertion for exactly three
+GitHub/Notion read-only request IDs. The verifier pins a public key, a
+64-hex reviewer challenge, and the operator-approved source-policy digest.
+It enforces strict timestamps, source operations, GET/200 matches, bounded
+private evidence JSON, schema integrity and domain-separated signatures.
+
+This is an **offline verification of a reviewer assertion**, not direct
+verification of provider logs. The reviewer and original records must be
+independently administered. It never signs reports, accesses provider APIs,
+grants capabilities or approves production release. See
+[the M3.6 independent review protocol](docs/m3-independent-review.md).
+**M3 stays NO-GO** until actual IdP/provider staging exercise and separate
+security approval are completed.

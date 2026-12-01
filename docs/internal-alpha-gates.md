@@ -87,3 +87,22 @@ complete production identity or M3 staging acceptance.
 - [ ] Archive protected evidence and obtain independent operator sign-off.
 
 See [M3.5 procedures](m3-provider-correlation.md). **M3 remains NO-GO.**
+
+
+## v0.4.8 — M3.6 signed independent reviewer assertions
+
+- [x] Offline verifier for a separately managed Ed25519 reviewer public key,
+  fresh challenge and exact three-record GitHub/Notion request correlation
+  (synthetic regression tests only).
+- [x] Operator source-policy digest binding, controlled JSON input,
+  duplicate-key and symlink denial, generic failures and safe redacted output.
+- [ ] Obtain genuine admin/support records under independent access control,
+  archive each source entry, and sign the review on a distinct operator host.
+- [ ] Establish reviewer-key custody/rotation, replay registry, and independent
+  review of the underlying provider records and IdP access trail.
+- [ ] Complete all real live IdP and provider security acceptance gates under
+  [Issue #4](https://github.com/NeuralBlitz/UPAOI/issues/4).
+
+A signed review assertion is **not independently authenticated provider
+logging** and does not authorize production or release. See
+[the M3.6 review runbook](m3-independent-review.md).
