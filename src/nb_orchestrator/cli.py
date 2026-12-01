@@ -36,7 +36,7 @@ def demo(db: str) -> dict:
 
 def main() -> None:
     p=argparse.ArgumentParser(description="NeuralBlitz UPAOI local prototype")
-    p.add_argument("command",choices=["demo","agents","sources","health","audit-verify","audit-anchor","preflight","preflight-challenge","preflight-attest","preflight-verify","preflight-issue","preflight-verify-once","preflight-correlate"])
+    p.add_argument("command",choices=["demo","agents","sources","health","audit-verify","audit-anchor","preflight","preflight-challenge","preflight-attest","preflight-verify","preflight-issue","preflight-verify-once","preflight-correlate","preflight-reconcile"])
     p.add_argument("--db",default=":memory:")
     p.add_argument("--audit-db",help="Existing gateway audit SQLite file")
     p.add_argument("--anchor-file",help="External signed anchor JSON (audit-verify only)")
@@ -49,6 +49,8 @@ def main() -> None:
     p.add_argument("--challenge",help="Operator-generated 256-bit hex preflight challenge")
     p.add_argument("--challenge-db",help="Private, verifier-owned absolute SQLite path for single-use challenges")
     p.add_argument("--evidence-file",help="Signed preflight receipt JSON to verify (max 8 KiB)")
+    p.add_argument("--observation-file",help="Private M3.5 correlation observation JSON (M3.6 only)")
+    p.add_argument("--review-file",help="Private signed independent reviewer assertion JSON (M3.6 only)")
     args=p.parse_args()
     if args.command=="demo":
         print(json.dumps(demo(args.db),indent=2,ensure_ascii=False))
@@ -139,6 +141,19 @@ def main() -> None:
             except (EvidenceRejected, ValueError, OSError, UnicodeError):
                 p.error("preflight attestation failed; check trusted configuration")
             print(json.dumps(result, indent=2))
+    elif args.command == "preflight-reconcile":
+        from .pilot_reconciliation import (ReviewRejected, read_private_evidence_json,
+                                           verify_reviewer_attestation)
+        if (args.fixture or args.repo or args.page_id or args.challenge
+                or args.evidence_file or not args.observation_file or not args.review_file):
+            p.error("offline reconciliation requires private observation and reviewer files only")
+        try:
+            observation = read_private_evidence_json(args.observation_file)
+            signed_review = read_private_evidence_json(args.review_file)
+            result = verify_reviewer_attestation(observation, signed_review, os.environ)
+        except ReviewRejected:
+            p.error("offline reviewer evidence rejected; independent security review remains required")
+        print(json.dumps(result, indent=2))
     elif args.command == "preflight-correlate":
         from .pilot_correlation import run_correlated_preflight
         from .pilot_preflight import PreflightFailed
