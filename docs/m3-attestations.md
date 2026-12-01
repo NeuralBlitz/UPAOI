@@ -47,3 +47,12 @@ cryptographically prove that external provider APIs were actually reached.
 - Provider GET calls currently have no independent external access receipt.
   **M3.2 live verification remains BLOCKED** pending operator credentials,
   restricted egress, separate audit storage, and cross-checked access logs.
+
+
+## New M3.3 replay-defense option
+
+For **durable single-use verifier acceptance**, prefer the verifier-owned
+`preflight-issue` / `preflight-verify-once` commands and the complete
+[operator protocol](m3-single-use-verifier.md). The original
+`preflight-challenge` / `preflight-verify` flow is stateless and therefore
+does **not** prevent repeated acceptance of a valid receipt during its TTL.

@@ -36,7 +36,7 @@ def demo(db: str) -> dict:
 
 def main() -> None:
     p=argparse.ArgumentParser(description="NeuralBlitz UPAOI local prototype")
-    p.add_argument("command",choices=["demo","agents","sources","health","audit-verify","audit-anchor","preflight","preflight-challenge","preflight-attest","preflight-verify"])
+    p.add_argument("command",choices=["demo","agents","sources","health","audit-verify","audit-anchor","preflight","preflight-challenge","preflight-attest","preflight-verify","preflight-issue","preflight-verify-once"])
     p.add_argument("--db",default=":memory:")
     p.add_argument("--audit-db",help="Existing gateway audit SQLite file")
     p.add_argument("--anchor-file",help="External signed anchor JSON (audit-verify only)")
@@ -47,6 +47,7 @@ def main() -> None:
     p.add_argument("--inventory",default="data/plugin-health-2026-11-22.json")
     p.add_argument("--fixture",action="store_true",help="Use synthetic providers; never calls live APIs")
     p.add_argument("--challenge",help="Operator-generated 256-bit hex preflight challenge")
+    p.add_argument("--challenge-db",help="Private, verifier-owned absolute SQLite path for single-use challenges")
     p.add_argument("--evidence-file",help="Signed preflight receipt JSON to verify (max 8 KiB)")
     args=p.parse_args()
     if args.command=="demo":
@@ -86,13 +87,26 @@ def main() -> None:
         print(json.dumps(verified,indent=2))
         # Preserve audit-anchor output on an independent protected system;
         # a local file on the same host does not provide rollback detection.
-    elif args.command in ("preflight-challenge", "preflight-attest", "preflight-verify"):
+    elif args.command in ("preflight-challenge", "preflight-attest", "preflight-verify",
+                         "preflight-issue", "preflight-verify-once"):
         from .pilot_evidence import (EvidenceRejected, new_challenge,
                                      attest_configured_preflight,
                                      verify_configured_attestation)
         if args.command == "preflight-challenge":
-            print(json.dumps({"challenge": new_challenge(), "purpose": "external-verifier-m3-readonly"},
-                             indent=2))
+            # Legacy stateless challenge generation; use preflight-issue for M3.3
+            # single-use acceptance guarantees.
+            print(json.dumps({"challenge": new_challenge(), "purpose": "external-verifier-m3-readonly",
+                              "single_use": False}, indent=2))
+        elif args.command == "preflight-issue":
+            if args.fixture or args.repo or args.page_id or args.evidence_file or args.challenge or not args.challenge_db:
+                p.error("preflight-issue requires only protected configuration and --challenge-db")
+            from .pilot_challenges import ChallengeLedger, issue_configured_challenge
+            try:
+                with ChallengeLedger(args.challenge_db, create=True) as ledger:
+                    result = issue_configured_challenge(os.environ, ledger)
+            except EvidenceRejected:
+                p.error("protected verifier challenge issuance failed")
+            print(json.dumps(result, indent=2))
         else:
             if args.fixture or args.repo or args.page_id or not args.challenge:
                 p.error("attestation requires protected live source configuration and --challenge")
@@ -111,8 +125,17 @@ def main() -> None:
                         raw = stream.read(8193)
                     if len(raw) > 8192:
                         raise EvidenceRejected("operator evidence too large")
-                    result = verify_configured_attestation(json.loads(raw.decode("utf-8")),
-                                                           os.environ, challenge=args.challenge)
+                    envelope = json.loads(raw.decode("utf-8"))
+                    if args.command == "preflight-verify-once":
+                        if not args.challenge_db:
+                            p.error("single-use verification requires an existing --challenge-db")
+                        from .pilot_challenges import ChallengeLedger, verify_registered_attestation
+                        with ChallengeLedger(args.challenge_db, create=False) as ledger:
+                            result = verify_registered_attestation(
+                                envelope, os.environ, ledger, challenge=args.challenge)
+                    else:
+                        result = verify_configured_attestation(
+                            envelope, os.environ, challenge=args.challenge)
             except (EvidenceRejected, ValueError, OSError, UnicodeError):
                 p.error("preflight attestation failed; check trusted configuration")
             print(json.dumps(result, indent=2))
