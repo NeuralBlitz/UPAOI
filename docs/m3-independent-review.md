@@ -162,11 +162,12 @@ The output is deliberately
 - This does **not** query provider admin APIs, verify the underlying log
   signatures, or authenticate provider support statements. `log_source` fields
   are signer assertions, not mechanically confirmed evidence.
-- The challenge is not one-use: a valid assertion can be re-verified within its
-  lifetime and on another database or machine. The existing M3.3 single-use
-  challenge ledger protects a **different** preflight evidence protocol, not
-  this new review assertion. A distributed verifier-owned replay register is
-  needed before results can become consequential approval inputs.
+- The base `preflight-reconcile` command is still **stateless** and replayable.
+  M3.7 adds a separate one-use verifier-owned challenge ledger for *this*
+  review assertion, but only within an intact shared SQLite database. It does
+  not prevent reuse against a different verifier or a restored old database.
+  An independently retained, distributed replay register is required before
+  any consequential approval inputs.
 - Ed25519 key provenance, rotation, independent reviewer personnel and source
   log archive retention are operating controls external to this code.
 - No live IdP, GitHub or Notion credentials were present in development or CI.
@@ -177,3 +178,10 @@ The output is deliberately
 Related: [M3.5](m3-provider-correlation.md), [M3.3](m3-single-use-verifier.md),
 [enterprise alpha gates](internal-alpha-gates.md),
 [Issue #4](https://github.com/NeuralBlitz/UPAOI/issues/4).
+
+
+## M3.7 optional one-use extension
+
+Use [M3.7 reviewer challenge and consumption protocol](m3-review-one-time.md)
+for atomic acceptance. The original M3.6 stateless command remains
+non-single-use and does not gain release authority.

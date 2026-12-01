@@ -1,4 +1,4 @@
-# NeuralBlitz UPAOI — governed agent orchestration Enterprise Pilot Candidate v0.4.8
+# NeuralBlitz UPAOI — governed agent orchestration Enterprise Pilot Candidate v0.4.9
 
 [![Test UPAOI](https://github.com/NeuralBlitz/UPAOI/actions/workflows/ci.yml/badge.svg)](https://github.com/NeuralBlitz/UPAOI/actions/workflows/ci.yml)
 
@@ -80,7 +80,7 @@ Use `upaoi agents` to exercise the two-step pipeline and inspect accepted output
 
 ## Development workflow
 
-`main` includes the merged v0.3 security and agent-handoff implementation ([PR #2](https://github.com/NeuralBlitz/UPAOI/pull/2)). The enterprise v0.4 gateway and M3.1–M3.5 controls are merged through v0.4.7 on `main`, but are not deployed or certified. Improvements are proposed on new branches and verified through CI before merging. Do not merge into `main` or deploy production changes without explicit authorization.
+`main` includes the merged v0.3 security and agent-handoff implementation ([PR #2](https://github.com/NeuralBlitz/UPAOI/pull/2)). The enterprise v0.4 gateway and M3.1–M3.5 controls are merged through v0.4.8 on `main`, but are not deployed or certified. Improvements are proposed on new branches and verified through CI before merging. Do not merge into `main` or deploy production changes without explicit authorization.
 
 ## Repository layout
 
@@ -236,3 +236,19 @@ grants capabilities or approves production release. See
 [the M3.6 independent review protocol](docs/m3-independent-review.md).
 **M3 stays NO-GO** until actual IdP/provider staging exercise and separate
 security approval are completed.
+
+
+## M3.7 — one-time independently signed reviewer acceptance (v0.4.9)
+
+The optional offline verifier now offers a *separate* operator-owned SQLite
+review challenge ledger. `upaoi preflight-review-issue` binds a fresh 256-bit
+challenge to the exact M3.5 observation, pinned policy and reviewer public key.
+`upaoi preflight-review-verify-once` atomically accepts the corresponding
+Ed25519-signed M3.6 assertion **at most once per intact ledger**. Invalid
+signatures do not consume challenges. Reused, expired, mismatched or replaced
+ledgers fail closed. See [M3.7 one-use runbook](docs/m3-review-one-time.md).
+
+**Not provider-log proof:** a successful one-use verification authenticates a
+reviewer assertion, not provider record authenticity, live staging coverage,
+security signoff or deployment approval. The older stateless
+`preflight-reconcile` remains available and is *not* replay safe.

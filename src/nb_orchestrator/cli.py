@@ -36,7 +36,7 @@ def demo(db: str) -> dict:
 
 def main() -> None:
     p=argparse.ArgumentParser(description="NeuralBlitz UPAOI local prototype")
-    p.add_argument("command",choices=["demo","agents","sources","health","audit-verify","audit-anchor","preflight","preflight-challenge","preflight-attest","preflight-verify","preflight-issue","preflight-verify-once","preflight-correlate","preflight-reconcile"])
+    p.add_argument("command",choices=["demo","agents","sources","health","audit-verify","audit-anchor","preflight","preflight-challenge","preflight-attest","preflight-verify","preflight-issue","preflight-verify-once","preflight-correlate","preflight-reconcile","preflight-review-issue","preflight-review-verify-once"])
     p.add_argument("--db",default=":memory:")
     p.add_argument("--audit-db",help="Existing gateway audit SQLite file")
     p.add_argument("--anchor-file",help="External signed anchor JSON (audit-verify only)")
@@ -51,6 +51,7 @@ def main() -> None:
     p.add_argument("--evidence-file",help="Signed preflight receipt JSON to verify (max 8 KiB)")
     p.add_argument("--observation-file",help="Private M3.5 correlation observation JSON (M3.6 only)")
     p.add_argument("--review-file",help="Private signed independent reviewer assertion JSON (M3.6 only)")
+    p.add_argument("--review-ledger-db",help="Private verifier-owned SQLite database for M3.7 one-time reviewer challenges")
     args=p.parse_args()
     if args.command=="demo":
         print(json.dumps(demo(args.db),indent=2,ensure_ascii=False))
@@ -141,6 +142,26 @@ def main() -> None:
             except (EvidenceRejected, ValueError, OSError, UnicodeError):
                 p.error("preflight attestation failed; check trusted configuration")
             print(json.dumps(result, indent=2))
+    elif args.command in ("preflight-review-issue", "preflight-review-verify-once"):
+        from .pilot_reconciliation import ReviewRejected, read_private_evidence_json
+        from .pilot_review_ledger import ReviewChallengeLedger
+        if (args.fixture or args.repo or args.page_id or args.challenge or args.evidence_file
+                or args.challenge_db or not args.observation_file or not args.review_ledger_db
+                or (args.command == "preflight-review-issue" and args.review_file)
+                or (args.command == "preflight-review-verify-once" and not args.review_file)):
+            p.error("one-time independent review requires private evidence and reviewer ledger")
+        try:
+            observation = read_private_evidence_json(args.observation_file)
+            if args.command == "preflight-review-issue":
+                with ReviewChallengeLedger(args.review_ledger_db, create=True) as ledger:
+                    result = ledger.issue(observation, os.environ)
+            else:
+                signed_review = read_private_evidence_json(args.review_file)
+                with ReviewChallengeLedger(args.review_ledger_db, create=False) as ledger:
+                    result = ledger.accept(observation, signed_review, os.environ)
+        except ReviewRejected:
+            p.error("protected one-time reviewer verification failed; no release authorization")
+        print(json.dumps(result, indent=2))
     elif args.command == "preflight-reconcile":
         from .pilot_reconciliation import (ReviewRejected, read_private_evidence_json,
                                            verify_reviewer_attestation)

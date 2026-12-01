@@ -59,3 +59,14 @@ acceptance, independently anchored audit history, or proof of live provider
 execution. Compromised/verifier-copied ledgers can undermine the replay guard;
 backup and external security review are required before production. See
 [operator protocol](m3-single-use-verifier.md).
+
+
+### M3.7 reviewer attestation replay boundary
+
+The new verifier-owned SQLite ledger binds one random challenge to one
+observation, one source policy and one reviewer **public** key fingerprint.
+Transactions suppress concurrent acceptance within the same intact DB; a
+reviewer's signature still authenticates an *assertion*, not real provider logs.
+Copies/restores of older databases, colluding privileged administrators and
+separate verifier instances without shared state can still replay assertions.
+Do not treat a successful acceptance as a release or external-write grant.

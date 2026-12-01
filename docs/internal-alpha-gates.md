@@ -106,3 +106,19 @@ See [M3.5 procedures](m3-provider-correlation.md). **M3 remains NO-GO.**
 A signed review assertion is **not independently authenticated provider
 logging** and does not authorize production or release. See
 [the M3.6 review runbook](m3-independent-review.md).
+
+
+## v0.4.9 — M3.7 one-time signed reviewer assertion verification
+
+- [x] Issue challenge in a verifier-owned 0600 SQLite database, bound to a
+  specific observed request-ID set, source policy and pinned reviewer public key.
+- [x] Atomically consume only after complete M3.6 Ed25519 signature and
+  policy verification, including process-safe concurrent replay tests.
+- [x] Reject expired/unknown challenges, altered observation or reviewer key,
+  unsafe database paths, duplicates and invalid signatures; no release approval.
+- [ ] Independently retain challenge-acceptance history outside the verifier
+  host; prove no cross-verifier / restored-ledger replay or global consensus.
+- [ ] Exercise actual IdP + read-only GitHub/Notion staging requests, original
+  provider log review, key rotation and security approval.
+
+See [M3.7 runbook](m3-review-one-time.md). **M3 remains NO-GO**.

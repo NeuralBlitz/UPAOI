@@ -125,3 +125,21 @@ python -m compileall -q src
   log authenticity; all test reviewer signatures and provider entries are
   synthetic. Output always has `release_approved=false`.
 - **M3 staging acceptance and production deployment remain unverified.**
+
+
+## M3.7 — v0.4.9 reviewer assertion one-use acceptance (2026-12-01)
+
+- Local regression suite: **236/236 tests passed** (new 19 M3.7 tests);
+  Python 3.13 source-tree validation.
+- Verifier-owned SQLite challenge issue and acceptance, separate from M3.3
+  process receipt challenge store; binds observation digest, policy digest and
+  reviewer public key fingerprint.
+- SQLite `BEGIN IMMEDIATE` serializes competing verifier processes; exactly
+  one consumer accepts a matching signed assertion. Invalid signatures and
+  source-policy mismatches do not consume the challenge.
+- Negative tests: stale challenges, forged signatures, source/key rebinding,
+  replaced file, hardlink, symlink, unsafe permissions, concurrent consumers,
+  independent CLI process replay, and stale signed issuance.
+- CI is **pending** until the exact feature commit is hosted on GitHub.
+- **No live IdP or provider/admin record exercise** is claimed; independent
+  external records and key custody are required before M3 acceptance.
