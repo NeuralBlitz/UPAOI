@@ -201,5 +201,20 @@ API **cannot** rotate keys, and the gateway does not discover or trust remote
 JWKS automatically. See [M3.4 operator procedures](docs/m3-jwks-rotation.md).
 
 **Important:** tests are offline with synthetic RSA keys, not real IdP
-rotation or an enterprise production signoff. Current canonical source is
-merged through v0.4.5. The next change remains subject to CI and PR review.
+rotation or an enterprise production signoff. Current canonical source includes v0.4.6. Any later changes remain
+subject to CI and PR review.
+
+## M3.5 read-only provider request correlation (v0.4.7)
+
+`upaoi preflight-correlate` is a separate opt-in **staging** command that uses
+pinned OIDC identity and independently provisioned GitHub/Notion read-only
+credentials. Its fixed-host GET transport captures each provider's opaque
+request ID for a later independent log review, without emitting token claims,
+source content or bearer credentials. Missing provider response IDs, 403/429,
+redirects, invalid source identities or non-JSON results fail closed.
+
+The output is always marked `PENDING_INDEPENDENT_PROVIDER_LOG_CORRELATION`.
+**It is not itself independent evidence that real APIs were reached**, and is
+not an authorization to deploy. The 194-test local regression suite is
+simulated, not an actual credentialed provider run. See
+[M3.5 provider request-correlation runbook](docs/m3-provider-correlation.md).

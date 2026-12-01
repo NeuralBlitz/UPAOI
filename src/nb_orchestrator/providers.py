@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -38,6 +38,9 @@ class ReadOnlyTransport:
     host: str
     timeout_seconds: float = 8
     max_json_bytes: int = 1_048_576
+    # Opt-in staging trace only: callback receives provider, operation and opaque
+    # provider request ID. No bearer headers, source paths or response bodies.
+    trace_sink: Callable[[str, str, str], None] | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if self.host not in ("https://api.github.com", "https://api.notion.com"):
@@ -57,6 +60,20 @@ class ReadOnlyTransport:
         try:
             with opener.open(req, timeout=self.timeout_seconds) as response:
                 data = response.read(self.max_json_bytes + 1)
+                if self.trace_sink is not None:
+                    # Strict correlation mode rejects non-JSON/intermediate replies.
+                    status = getattr(response, "status", None)
+                    content_type = response.headers.get("Content-Type", "")
+                    header = ("X-GitHub-Request-Id" if self.host == "https://api.github.com"
+                              else "X-Notion-Request-Id")
+                    request_id = response.headers.get(header, "")
+                    if not request_id and self.host == "https://api.notion.com":
+                        request_id = response.headers.get("X-Request-Id", "")
+                    if (status != 200 or not isinstance(content_type, str)
+                            or not content_type.lower().split(";", 1)[0].strip() == "application/json"
+                            or not isinstance(request_id, str)
+                            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9:._-]{7,127}", request_id)):
+                        raise ProviderError("provider correlation response rejected")
         except HTTPError as exc:
             # Intentionally suppress response body (may contain sensitive details).
             raise ProviderError(f"provider returned HTTP {exc.code}") from None
@@ -70,6 +87,22 @@ class ReadOnlyTransport:
             raise ProviderError("provider returned invalid JSON") from None
         if not isinstance(obj, dict):
             raise DataIntegrityError("provider JSON object expected")
+        if self.trace_sink is not None:
+            if self.host == "https://api.github.com" and re.fullmatch(
+                    r"/repos/[A-Za-z0-9-]{1,38}/[A-Za-z0-9_.-]{1,100}", path):
+                provider, operation = "github", "repository.get"
+            elif self.host == "https://api.notion.com" and re.fullmatch(
+                    r"/v1/pages/[0-9a-f-]{36}", path):
+                provider, operation = "notion", "page.get"
+            elif self.host == "https://api.notion.com" and re.fullmatch(
+                    r"/v1/blocks/[0-9a-f-]{36}/children", path):
+                provider, operation = "notion", "blocks.children.get"
+            else:
+                raise ProviderError("unrecognized provider correlation operation")
+            try:
+                self.trace_sink(provider, operation, request_id)
+            except Exception:
+                raise ProviderError("provider correlation capture unavailable") from None
         return obj
 
 
@@ -92,7 +125,7 @@ class GithubRepositoryReader:
         name = f"{owner}/{repo}"
         if name not in self.allowed_repositories:
             raise AuthorizationError("GitHub repository not in explicit allowlist")
-        headers = {"Accept": "application/vnd.github+json", "User-Agent": "NeuralBlitz-UPAOI/0.2.0",
+        headers = {"Accept": "application/vnd.github+json", "User-Agent": "NeuralBlitz-UPAOI/0.4.7",
                    "X-GitHub-Api-Version": "2026-03-10"}
         token = self.token_getter()
         if token:
@@ -139,7 +172,7 @@ class NotionPageReader:
         if not token:
             raise AuthorizationError("UPAOI_NOTION_TOKEN is required for live Notion reads")
         headers = {"Authorization": "Bearer " + token, "Notion-Version": "2022-06-28",
-                   "Accept": "application/json", "User-Agent": "NeuralBlitz-UPAOI/0.2.0"}
+                   "Accept": "application/json", "User-Agent": "NeuralBlitz-UPAOI/0.4.7"}
         page = self.transport(f"/v1/pages/{page_id}", headers, None)
         if canonical_page_id(page.get("id")) != page_id or page.get("object") != "page":
             raise DataIntegrityError("Notion page identity mismatch")

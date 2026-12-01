@@ -36,7 +36,7 @@ def demo(db: str) -> dict:
 
 def main() -> None:
     p=argparse.ArgumentParser(description="NeuralBlitz UPAOI local prototype")
-    p.add_argument("command",choices=["demo","agents","sources","health","audit-verify","audit-anchor","preflight","preflight-challenge","preflight-attest","preflight-verify","preflight-issue","preflight-verify-once"])
+    p.add_argument("command",choices=["demo","agents","sources","health","audit-verify","audit-anchor","preflight","preflight-challenge","preflight-attest","preflight-verify","preflight-issue","preflight-verify-once","preflight-correlate"])
     p.add_argument("--db",default=":memory:")
     p.add_argument("--audit-db",help="Existing gateway audit SQLite file")
     p.add_argument("--anchor-file",help="External signed anchor JSON (audit-verify only)")
@@ -139,6 +139,16 @@ def main() -> None:
             except (EvidenceRejected, ValueError, OSError, UnicodeError):
                 p.error("preflight attestation failed; check trusted configuration")
             print(json.dumps(result, indent=2))
+    elif args.command == "preflight-correlate":
+        from .pilot_correlation import run_correlated_preflight
+        from .pilot_preflight import PreflightFailed
+        if args.fixture or args.repo or args.page_id or args.challenge or args.evidence_file:
+            p.error("provider correlation requires protected configured sources, not CLI supplied IDs")
+        try:
+            result = run_correlated_preflight(os.environ)
+        except PreflightFailed:
+            p.error("read-only provider correlation denied; inspect protected staging logs")
+        print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command=="preflight":
         from .pilot_preflight import PreflightFailed, run_fixture_preflight, run_configured_preflight
         try:
