@@ -76,3 +76,13 @@ python -m compileall -q src
 - Path alias and hardlink checks for all three SQLite pilot ledgers.
 - HTTP 503 (no tool dispatch) after audit rollback or checkpoint loss.
 - Local test run and CI result should be recorded in the release PR before merging.
+
+## v0.4.4 challenge-bound M3.2 evidence (2026-12-01)
+
+- Executable trusted-config source preflight can issue a 300-second HMAC
+  process receipt only after signed JWT and bounded source read checks pass.
+- New CLI: `preflight-challenge`, `preflight-attest`, `preflight-verify`.
+- Negative tests: missing/reused audit key, invalid JWT, forged payload,
+  altered challenge, expired evidence, changed tenant/source, synthetic status,
+  unexpected extra fields and accidental secret leakage.
+- No production networking or actual provider credential was exercised.
