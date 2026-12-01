@@ -86,3 +86,15 @@ python -m compileall -q src
   altered challenge, expired evidence, changed tenant/source, synthetic status,
   unexpected extra fields and accidental secret leakage.
 - No production networking or actual provider credential was exercised.
+
+
+### M3.3 — v0.4.5 verifier challenge ledger
+
+- Current local suite: **161 / 161 passed** under Python 3.13 after an
+  editable install, including 17 new adversarial verifier tests.
+- Atomic `BEGIN IMMEDIATE` guarded single-use acceptance; multi-connection
+  race tests and independent CLI process replay tested locally.
+- Secret-free, permission-checked SQLite ledger, operator policy binding,
+  stale/unknown challenges fail closed, and no consumption on invalid proofs.
+- GitHub CI result pending review at time of authoring.
+- Tests use synthetic provider fixture readers: **not live M3 verification**.

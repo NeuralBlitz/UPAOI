@@ -36,7 +36,8 @@ A separate HMAC-linked SQLite gateway-admission journal detects modifications to
 
 - A separate SQLite admission ledger enforces per-tenant and per-principal fixed
   windows transactionally. It stores only SHA-256 digests derived from verified
-  claims. It is not network protection, a global distributed limiter or a
+  claims; these are pseudonymous identifiers, not guaranteed anonymity for
+  low-entropy tenant or subject names. It is not network protection, a global distributed limiter or a
   substitute for a reverse proxy WAF/rate limiter.
 - Authenticated request ID collisions must return 409 without adapter execution
   or cached outputs. Attempts to reuse another principal's ID remain denied.
@@ -48,3 +49,13 @@ A separate HMAC-linked SQLite gateway-admission journal detects modifications to
 - Endpoint execution uses ASGI threadpool; this does not impose provider
   execution deadlines, cancel in-flight I/O or create fenced distributed leases.
 - All external mutations remain out of scope for v0.4.1.
+
+
+### M3.3 verifier replay boundary
+
+A verifier-owned 0600 SQLite challenge ledger supports atomic one-time
+acceptance on a single local filesystem. This is not global exactly-once
+acceptance, independently anchored audit history, or proof of live provider
+execution. Compromised/verifier-copied ledgers can undermine the replay guard;
+backup and external security review are required before production. See
+[operator protocol](m3-single-use-verifier.md).

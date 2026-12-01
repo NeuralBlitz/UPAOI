@@ -1,4 +1,4 @@
-# NeuralBlitz UPAOI — governed agent orchestration Enterprise Pilot Candidate v0.4.4
+# NeuralBlitz UPAOI — governed agent orchestration Enterprise Pilot Candidate v0.4.5
 
 [![Test UPAOI](https://github.com/NeuralBlitz/UPAOI/actions/workflows/ci.yml/badge.svg)](https://github.com/NeuralBlitz/UPAOI/actions/workflows/ci.yml)
 
@@ -161,7 +161,7 @@ SQLite execution/audit/quota database paths. See
 audit retention.** Real operator-managed storage, credential lifecycle, live
 provider verification and production threat-model review remain outstanding.
 
-## M3.2 operator-challenged preflight receipts (v0.4.4)
+## M3.2 operator-challenged preflight receipts (v0.4.5)
 
 The optional, strictly read-only `upaoi preflight-attest` requires separate
 protected JWT, GitHub and Notion credentials and a distinct evidence HMAC key.
@@ -177,3 +177,16 @@ be passed through this CLI evidence path.
 reviewer must separately inspect approved provider-side access logs and IdP
 telemetry. This preflight does not grant release approval or write authority.
 See [M3.2 attestation runbook](docs/m3-attestations.md).
+
+
+## v0.4.5 — M3.3 verifier-owned single-use evidence (offline)
+
+Challenge-bound M3.2 receipts now support **durable single-use acceptance**
+through a **separate operator-owned SQLite verifier ledger**. Issue with
+`upaoi preflight-issue --challenge-db /private/verifier/challenges.sqlite` and
+verify with `upaoi preflight-verify-once --challenge-db ... --challenge ... --evidence-file /private/receipt.json`.
+A receipt can be accepted only once per ledger, under serializing SQLite
+transactions. The old `preflight-verify` is stateless and *not* replay-safe.
+See [single-use operator protocol](docs/m3-single-use-verifier.md). This is
+local/offline code — no live provider integration, production write permission,
+or third-party proof of external calls has been established.
