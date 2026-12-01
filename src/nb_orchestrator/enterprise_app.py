@@ -16,6 +16,7 @@ from .enterprise_anchor import ExternalAnchorFile
 
 from .enterprise_audit import AuditJournal
 from .enterprise_auth import OidcVerifier
+from .enterprise_keysets import PinnedOidcKeyset, KeysetRejected
 from .enterprise_gateway import EnterpriseGateway, TenantPolicy
 from .enterprise_quota import QuotaLedger
 from .enterprise_http import create_app
@@ -24,7 +25,7 @@ from .store import Store
 
 
 def _validate_storage_paths(databases: list[str]) -> None:
-    """Require three distinct, absolute, non-symlink paths for the alpha stores.
+    """Require distinct, absolute, non-symlink paths for the alpha stores.
 
     A string inequality check can be defeated by path aliases and hardlinks;
     audit and execution separation must refer to distinct physical files.
@@ -42,13 +43,16 @@ def _validate_storage_paths(databases: list[str]) -> None:
 
 def build_app_from_environment(environ: dict[str, str] | None = None):
     env = os.environ if environ is None else environ
-    required = ("UPAOI_OIDC_ISSUER", "UPAOI_OIDC_AUDIENCE", "UPAOI_OIDC_JWKS_JSON",
+    required = ("UPAOI_OIDC_ISSUER", "UPAOI_OIDC_AUDIENCE",
                 "UPAOI_AUDIT_KEY_HEX", "UPAOI_TENANT_ID", "UPAOI_ALLOWED_REPO",
                 "UPAOI_ALLOWED_NOTION_PAGE", "UPAOI_EXECUTION_DB", "UPAOI_AUDIT_DB",
                 "UPAOI_ADMISSION_DB")
-    if any(not env.get(name) for name in required):
+    managed_keyset_path = env.get("UPAOI_OIDC_KEYSET_DB", "")
+    if (not managed_keyset_path and not env.get("UPAOI_OIDC_JWKS_JSON")) or any(not env.get(name) for name in required):
         raise RuntimeError("UPAOI enterprise pilot requires complete trusted configuration")
     databases = [env["UPAOI_EXECUTION_DB"], env["UPAOI_AUDIT_DB"], env["UPAOI_ADMISSION_DB"]]
+    if managed_keyset_path:
+        databases.append(managed_keyset_path)
     _validate_storage_paths(databases)
     anchor_required = env.get("UPAOI_REQUIRE_EXTERNAL_AUDIT_ANCHOR", "0")
     if anchor_required not in ("0", "1"):
@@ -59,7 +63,7 @@ def build_app_from_environment(environ: dict[str, str] | None = None):
     anchor_reader = ExternalAnchorFile(anchor_path) if anchor_path else None
     try:
         key = bytes.fromhex(env["UPAOI_AUDIT_KEY_HEX"])
-        jwks = json.loads(env["UPAOI_OIDC_JWKS_JSON"])
+        jwks = json.loads(env["UPAOI_OIDC_JWKS_JSON"]) if not managed_keyset_path else None
     except (ValueError, TypeError) as exc:
         raise ValueError("invalid trusted enterprise configuration") from exc
     tenant = env["UPAOI_TENANT_ID"]
@@ -70,8 +74,20 @@ def build_app_from_environment(environ: dict[str, str] | None = None):
         principal_limit = int(env.get("UPAOI_PRINCIPAL_REQUESTS_PER_MIN", "25"))
     except ValueError as exc:
         raise ValueError("invalid configured admission budget") from exc
-    verifier = OidcVerifier(issuer=env["UPAOI_OIDC_ISSUER"],
-                            audience=env["UPAOI_OIDC_AUDIENCE"], jwks=jwks)
+    if managed_keyset_path:
+        # Do not trust an environment JWKS when a pinned store is configured.
+        # Existing store and operator-held floor are mandatory; no auto-create.
+        try:
+            min_epoch = int(env.get("UPAOI_OIDC_KEYSET_MIN_EPOCH", "1"))
+            verifier = PinnedOidcKeyset(managed_keyset_path,
+                        issuer=env["UPAOI_OIDC_ISSUER"],
+                        audience=env["UPAOI_OIDC_AUDIENCE"],
+                        minimum_epoch=min_epoch)
+        except (ValueError, KeysetRejected):
+            raise RuntimeError("trusted operator keyset configuration invalid") from None
+    else:
+        verifier = OidcVerifier(issuer=env["UPAOI_OIDC_ISSUER"],
+                                audience=env["UPAOI_OIDC_AUDIENCE"], jwks=jwks)
     audit = AuditJournal(env["UPAOI_AUDIT_DB"], signing_key=key)
     try:
         quota = QuotaLedger(env["UPAOI_ADMISSION_DB"], tenant_limit=tenant_limit,
@@ -102,7 +118,15 @@ def build_app_from_environment(environ: dict[str, str] | None = None):
         quota.close()
         audit.close()
         raise
-    return create_app(gateway)
+    def cleanup() -> None:
+        # The application owns these resources; do not retain after ASGI shutdown.
+        store.connection.close()
+        quota.close()
+        audit.close()
+        if isinstance(verifier, PinnedOidcKeyset):
+            verifier.close()
+
+    return create_app(gateway, cleanup=cleanup)
 
 
 # Launch with `uvicorn nb_orchestrator.enterprise_app:build_app_from_environment --factory`.

@@ -1,4 +1,4 @@
-# NeuralBlitz UPAOI — governed agent orchestration Enterprise Pilot Candidate v0.4.5
+# NeuralBlitz UPAOI — governed agent orchestration Enterprise Pilot Candidate v0.4.6
 
 [![Test UPAOI](https://github.com/NeuralBlitz/UPAOI/actions/workflows/ci.yml/badge.svg)](https://github.com/NeuralBlitz/UPAOI/actions/workflows/ci.yml)
 
@@ -80,7 +80,7 @@ Use `upaoi agents` to exercise the two-step pipeline and inspect accepted output
 
 ## Development workflow
 
-`main` includes the merged v0.3 security and agent-handoff implementation ([PR #2](https://github.com/NeuralBlitz/UPAOI/pull/2)). The enterprise v0.4 gateway is proposed for review in [PR #3](https://github.com/NeuralBlitz/UPAOI/pull/3); it is not yet merged or deployed. Improvements are proposed on new branches and verified through CI before merging. Do not merge into `main` or deploy production changes without explicit authorization.
+`main` includes the merged v0.3 security and agent-handoff implementation ([PR #2](https://github.com/NeuralBlitz/UPAOI/pull/2)). The enterprise v0.4 gateway and M3.1–M3.3 controls are merged through v0.4.5 on `main`, but are not deployed or certified. Improvements are proposed on new branches and verified through CI before merging. Do not merge into `main` or deploy production changes without explicit authorization.
 
 ## Repository layout
 
@@ -190,3 +190,16 @@ transactions. The old `preflight-verify` is stateless and *not* replay-safe.
 See [single-use operator protocol](docs/m3-single-use-verifier.md). This is
 local/offline code — no live provider integration, production write permission,
 or third-party proof of external calls has been established.
+
+## M3.4 operator-pinned signing-key rotation (v0.4.6)
+
+Opt-in `UPAOI_OIDC_KEYSET_DB` loads a strict, operator-provisioned, versioned
+SQLite public JWKS store. Key rollover is monotonic and compare-and-swap
+controlled; retired keys stop authenticating on later requests. Static JWKS
+configuration remains available when no store is configured. The public HTTP
+API **cannot** rotate keys, and the gateway does not discover or trust remote
+JWKS automatically. See [M3.4 operator procedures](docs/m3-jwks-rotation.md).
+
+**Important:** tests are offline with synthetic RSA keys, not real IdP
+rotation or an enterprise production signoff. Current canonical source is
+merged through v0.4.5. The next change remains subject to CI and PR review.

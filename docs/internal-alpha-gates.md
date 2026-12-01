@@ -61,3 +61,15 @@ automated success of this patch.
 - [x] Audit rollback blocks HTTP execution with generic 503 and no adapter call.
 - [ ] Validate the checkpoint is actually retained in a separately administered immutable store.
 - [ ] Prove anchoring cadence, audit key rotation and restore drills in a real deployed environment.
+
+## v0.4.6 managed IdP public-key rotation (M3.4)
+
+- [x] Local, operator-managed RS256 JWKS keyset: monotone CAS epochs, kid
+  continuity, deliberate revocation, and per-request reload (offline tests).
+- [x] Optional gateway factory integration, database alias checks and shutdown
+  cleanup for owned runtime stores.
+- [ ] Independently verify key rotation/revocation with a live IdP, vault-managed
+  credentials, external epoch/digest anchor and provider-side logs.
+
+See [M3.4 rotation procedures](m3-jwks-rotation.md). The local change does not
+complete production identity or M3 staging acceptance.

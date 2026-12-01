@@ -124,6 +124,9 @@ class EnterpriseGateway:
     def check_ready(self) -> None:
         """Fail readiness when audit anchor, execution or admission ledger is down."""
         self.check_audit_integrity()
+        # A retired/corrupt operator keyset must fail readiness, not just token auth.
+        if hasattr(self.verifier, "snapshot"):
+            self.verifier.snapshot()
         self.engine.store.connection.execute("SELECT 1").fetchone()
         if self.quota is not None:
             self.quota.ping()
