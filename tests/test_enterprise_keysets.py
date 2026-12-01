@@ -173,6 +173,30 @@ class ManagedKeysetTests(unittest.TestCase):
                 self.assertEqual(status(self.token(0)), 401)
                 self.assertEqual(status(self.token(1)), 403)
 
+    def test_corrupt_runtime_keyset_fails_readiness_and_http_admission(self):
+        from fastapi.testclient import TestClient
+        from nb_orchestrator.enterprise_app import build_app_from_environment
+        with self.store() as admin:
+            admin.initialize(jwks={"keys": [self.jwks[0]]})
+            env = {"UPAOI_OIDC_ISSUER": ISSUER, "UPAOI_OIDC_AUDIENCE": AUDIENCE,
+                   "UPAOI_OIDC_KEYSET_DB": str(self.path),
+                   "UPAOI_AUDIT_KEY_HEX": (b"A" * 32).hex(),
+                   "UPAOI_TENANT_ID": "tenant-a", "UPAOI_ALLOWED_REPO": "NeuralBlitz/UPAOI",
+                   "UPAOI_ALLOWED_NOTION_PAGE": "41325ca4-47c1-81ac-82ae-e167d8fe80fd",
+                   "UPAOI_EXECUTION_DB": str(Path(self.temp.name)/"ex.sqlite"),
+                   "UPAOI_AUDIT_DB": str(Path(self.temp.name)/"au.sqlite"),
+                   "UPAOI_ADMISSION_DB": str(Path(self.temp.name)/"ad.sqlite")}
+            app = build_app_from_environment(env)
+            with TestClient(app) as client:
+                self.assertEqual(client.get("/health/ready").status_code, 200)
+                admin.db.execute("UPDATE trusted_jwks SET digest='changed' WHERE singleton=1")
+                self.assertEqual(client.get("/health/ready").status_code, 503)
+                result = client.post("/v1/runs", json={"workflow_key": "source-inventory",
+                                      "request_id": "blocked"},
+                                     headers={"Authorization": "Bearer " + self.token(0)})
+                self.assertEqual(result.status_code, 503)
+                self.assertEqual(result.json()["detail"], "identity verifier unavailable")
+
     def test_app_keyset_alias_with_audit_db_rejected(self):
         from nb_orchestrator.enterprise_app import _validate_storage_paths
         with self.assertRaises(ValueError):

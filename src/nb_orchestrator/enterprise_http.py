@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 from fastapi import Request
 
 from .enterprise_auth import AuthenticationDenied
+from .enterprise_keysets import KeysetRejected
 from .enterprise_audit import AuditIntegrityError
 from .enterprise_gateway import AuthorizationDenied, EnterpriseGateway
 from .enterprise_quota import AdmissionQuotaExceeded
@@ -86,6 +87,8 @@ def create_app(gateway: EnterpriseGateway, *, max_body_bytes: int = 4096,
                 client_request_id=document["request_id"])
         except AuthenticationDenied:
             raise HTTPException(status_code=401, detail="invalid bearer token") from None
+        except KeysetRejected:
+            raise HTTPException(status_code=503, detail="identity verifier unavailable") from None
         except AuthorizationDenied:
             raise HTTPException(status_code=403, detail="not authorized") from None
         except AdmissionQuotaExceeded as exc:
