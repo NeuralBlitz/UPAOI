@@ -28,3 +28,7 @@ jobs:
       - name: Synthetic M3 provider preflight (offline)
         run: |
           python -m nb_orchestrator.cli preflight --fixture --repo NeuralBlitz/UPAOI --page-id 41325ca4-47c1-81ac-82ae-e167d8fe80fd
+
+      - name: Offline M3.2 verifier challenge generation
+        run: |
+          python -m nb_orchestrator.cli preflight-challenge

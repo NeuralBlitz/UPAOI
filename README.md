@@ -1,4 +1,4 @@
-# NeuralBlitz UPAOI — governed agent orchestration Enterprise Pilot Candidate v0.4.1
+# NeuralBlitz UPAOI — governed agent orchestration Enterprise Pilot Candidate v0.4.4
 
 [![Test UPAOI](https://github.com/NeuralBlitz/UPAOI/actions/workflows/ci.yml/badge.svg)](https://github.com/NeuralBlitz/UPAOI/actions/workflows/ci.yml)
 
@@ -160,3 +160,20 @@ SQLite execution/audit/quota database paths. See
 **Neither code-level enforcement nor an on-host file establishes independent
 audit retention.** Real operator-managed storage, credential lifecycle, live
 provider verification and production threat-model review remain outstanding.
+
+## M3.2 operator-challenged preflight receipts (v0.4.4)
+
+The optional, strictly read-only `upaoi preflight-attest` requires separate
+protected JWT, GitHub and Notion credentials and a distinct evidence HMAC key.
+An independent operator first generates a 256-bit challenge with
+`upaoi preflight-challenge`, then supplies it with `--challenge`. The output
+is a short-lived (maximum five-minute) process-signed receipt, with no token,
+subject, source content or repository/page excerpt. The operator verifies a
+receipt using `upaoi preflight-verify --challenge <hex> --evidence-file /safe/receipt.json`
+and pinned source/tenant/issuer configuration. Offline synthetic fixtures **cannot**
+be passed through this CLI evidence path.
+
+**This is not independent proof that real provider calls occurred.** A trusted
+reviewer must separately inspect approved provider-side access logs and IdP
+telemetry. This preflight does not grant release approval or write authority.
+See [M3.2 attestation runbook](docs/m3-attestations.md).

@@ -36,7 +36,7 @@ def demo(db: str) -> dict:
 
 def main() -> None:
     p=argparse.ArgumentParser(description="NeuralBlitz UPAOI local prototype")
-    p.add_argument("command",choices=["demo","agents","sources","health","audit-verify","audit-anchor","preflight"])
+    p.add_argument("command",choices=["demo","agents","sources","health","audit-verify","audit-anchor","preflight","preflight-challenge","preflight-attest","preflight-verify"])
     p.add_argument("--db",default=":memory:")
     p.add_argument("--audit-db",help="Existing gateway audit SQLite file")
     p.add_argument("--anchor-file",help="External signed anchor JSON (audit-verify only)")
@@ -46,6 +46,8 @@ def main() -> None:
     p.add_argument("--page-id",help="Explicit allowed Notion page UUID for read-only collection")
     p.add_argument("--inventory",default="data/plugin-health-2026-11-22.json")
     p.add_argument("--fixture",action="store_true",help="Use synthetic providers; never calls live APIs")
+    p.add_argument("--challenge",help="Operator-generated 256-bit hex preflight challenge")
+    p.add_argument("--evidence-file",help="Signed preflight receipt JSON to verify (max 8 KiB)")
     args=p.parse_args()
     if args.command=="demo":
         print(json.dumps(demo(args.db),indent=2,ensure_ascii=False))
@@ -84,6 +86,36 @@ def main() -> None:
         print(json.dumps(verified,indent=2))
         # Preserve audit-anchor output on an independent protected system;
         # a local file on the same host does not provide rollback detection.
+    elif args.command in ("preflight-challenge", "preflight-attest", "preflight-verify"):
+        from .pilot_evidence import (EvidenceRejected, new_challenge,
+                                     attest_configured_preflight,
+                                     verify_configured_attestation)
+        if args.command == "preflight-challenge":
+            print(json.dumps({"challenge": new_challenge(), "purpose": "external-verifier-m3-readonly"},
+                             indent=2))
+        else:
+            if args.fixture or args.repo or args.page_id or not args.challenge:
+                p.error("attestation requires protected live source configuration and --challenge")
+            try:
+                if args.command == "preflight-attest":
+                    if args.evidence_file:
+                        p.error("preflight-attest prints the receipt; it never writes a local file")
+                    result = attest_configured_preflight(os.environ, challenge=args.challenge)
+                else:
+                    if not args.evidence_file:
+                        p.error("preflight-verify requires --evidence-file")
+                    path = Path(args.evidence_file)
+                    if not path.is_absolute() or path.is_symlink():
+                        raise EvidenceRejected("invalid operator evidence path")
+                    with path.open("rb") as stream:
+                        raw = stream.read(8193)
+                    if len(raw) > 8192:
+                        raise EvidenceRejected("operator evidence too large")
+                    result = verify_configured_attestation(json.loads(raw.decode("utf-8")),
+                                                           os.environ, challenge=args.challenge)
+            except (EvidenceRejected, ValueError, OSError, UnicodeError):
+                p.error("preflight attestation failed; check trusted configuration")
+            print(json.dumps(result, indent=2))
     elif args.command=="preflight":
         from .pilot_preflight import PreflightFailed, run_fixture_preflight, run_configured_preflight
         try:
