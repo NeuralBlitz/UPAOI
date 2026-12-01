@@ -73,3 +73,17 @@ automated success of this patch.
 
 See [M3.4 rotation procedures](m3-jwks-rotation.md). The local change does not
 complete production identity or M3 staging acceptance.
+
+## v0.4.7 — M3.5 provider request correlation
+
+- [x] Capture bounded provider response request IDs from fixed GitHub/Notion
+  read-only endpoints only after valid JWT+tenant+scope admission (offline
+  tests); fail closed on unexpected IDs/status/response content.
+- [x] CLI output excludes source content, raw response JSON and credentials;
+  it explicitly marks independent provider-log reconciliation as pending.
+- [ ] Exercise the command with real provider tokens in a restricted staging
+  network. Independently verify each request ID in provider-side records,
+  tenant permissions, and IdP test session logs.
+- [ ] Archive protected evidence and obtain independent operator sign-off.
+
+See [M3.5 procedures](m3-provider-correlation.md). **M3 remains NO-GO.**

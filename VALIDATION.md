@@ -98,3 +98,15 @@ python -m compileall -q src
   stale/unknown challenges fail closed, and no consumption on invalid proofs.
 - GitHub CI result pending review at time of authoring.
 - Tests use synthetic provider fixture readers: **not live M3 verification**.
+
+## v0.4.7 — M3.5 staging provider request-ID correlation
+
+- Baseline v0.4.6: **177** local unittests passing.
+- New offline tests for fixed-host GET-only correlation, authorization before
+  network access, identity matching, request-ID capture, 403/429/redirects,
+  timeouts, MIME/JSON limits and secret redaction.
+- Expected local total: **194** tests (including 17 M3.5 tests); check run
+  results and GitHub CI separately before declaring integrated.
+- This is **synthetic HTTP** testing. No independently provisioned real GitHub,
+  Notion or IdP staging credentials have been used. Provider-side logs are not
+  included and release approval remains false.
