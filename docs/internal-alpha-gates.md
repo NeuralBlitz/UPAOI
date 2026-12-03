@@ -122,3 +122,34 @@ logging** and does not authorize production or release. See
   provider log review, key rotation and security approval.
 
 See [M3.7 runbook](m3-review-one-time.md). **M3 remains NO-GO**.
+
+
+## v0.4.10 — M3.8 offline independent checkpoint comparison
+
+- [x] Deterministically snapshot all M3.7 issued/consumed challenge rows inside
+  one SQLite read transaction; return SHA-256 and counts without raw IDs.
+- [x] Check separately signed Ed25519 checkpoint against pinned signer key,
+  ledger label, one-hour expiry and independently protected accepted-count floor.
+- [x] Reject mismatched current DB state, signed payload tampering, missing
+  checkpoint, bad file permissions or invalid counter; never approve releases.
+- [ ] Actual signer custody, independent high-water retention, automatic notarization
+  and recovery drills, cross-host authoritative consensus, original provider
+  evidence and live IdP/Notion/GitHub staging exercise.
+
+[Read M3.8 security runbook](m3-review-external-checkpoints.md). **NO-GO.**
+
+
+## M3.9 — lifecycle integration gate (v0.4.11)
+
+- [x] Local factory construction failures release already acquired SQLite
+  execution/audit/quota and managed public-keyset handles via `ExitStack`.
+- [x] Successful ASGI lifespan shutdown releases those four handles.
+- [x] Fixed the existing HTTP test that omitted lifespan entry; added
+  regression tests for constructor and shutdown paths.
+- [ ] Hosted GitHub Actions CI on this feature commit and post-merge `main`.
+- [ ] Real operator staging server shutdown/restart and credential-rotation
+  exercise; independent monitoring/DB connection audit.
+- [ ] Original provider log and tenant-isolation acceptance, external security
+  review and release sign-off.
+
+M3 remains NO-GO for production. M3.8 / PR #20 is a prerequisite branch.
