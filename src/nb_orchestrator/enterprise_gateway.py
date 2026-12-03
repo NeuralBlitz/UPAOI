@@ -35,7 +35,7 @@ class EnterpriseGateway:
                  catalog: dict[str, Workflow], tenants: dict[str, TenantPolicy],
                  max_steps: int = 16, quota: QuotaLedger | None = None,
                  audit_anchor_reader: Callable[[], dict[str, Any]] | None = None):
-        if not (1 <= max_steps <= 64) or not catalog or not tenants:
+        if type(max_steps) is not int or not (1 <= max_steps <= 64) or not catalog or not tenants:
             raise ValueError("enterprise gateway requires bounded workflows and tenant policies")
         # If configured, verify an independently retained HMAC checkpoint as well as
         # the local chain before starting. An empty replacement DB must not pass.
