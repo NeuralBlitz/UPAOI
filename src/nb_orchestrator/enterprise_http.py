@@ -67,12 +67,13 @@ def create_app(gateway: EnterpriseGateway, *, max_body_bytes: int = 4096,
     @app.post("/v1/runs")
     async def run(request: Request):
         # Reject oversized bodies while streaming, before buffering entire payload.
-        chunks, length = [], 0
+        body, length = bytearray(), 0
         async for chunk in request.stream():
             length += len(chunk)
             if length > max_body_bytes:
                 raise HTTPException(status_code=413, detail="request body too large")
-            chunks.append(chunk)
+            if chunk:
+                body.extend(chunk)
         try:
             # RFC 9110 field duplication and duplicate JSON members can be
             # interpreted differently by intermediaries. Reject ambiguity
@@ -92,7 +93,7 @@ def create_app(gateway: EnterpriseGateway, *, max_body_bytes: int = 4096,
                     result[key] = value
                 return result
 
-            document = json.loads(b"".join(chunks).decode("utf-8"), object_pairs_hook=unique_members)
+            document = json.loads(body.decode("utf-8"), object_pairs_hook=unique_members)
             if (not isinstance(document, dict) or set(document) != {"workflow_key", "request_id"}
                     or not all(isinstance(v, str) for v in document.values())):
                 raise ValueError("unexpected request payload")
