@@ -71,8 +71,18 @@ def github_json(path: str) -> dict[str, Any]:
     if len(body) > 1_048_576:
         raise CiEvidenceUnavailable("GitHub CI evidence exceeds safety limit")
     try:
-        data = json.loads(body)
-    except (ValueError, UnicodeDecodeError):
+        def unique_members(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError("duplicate evidence member")
+                result[key] = value
+            return result
+        def reject_constant(value):
+            raise ValueError("invalid evidence constant")
+        data = json.loads(body.decode("utf-8"), object_pairs_hook=unique_members,
+                          parse_constant=reject_constant)
+    except (ValueError, UnicodeDecodeError, RecursionError):
         raise CiEvidenceUnavailable("GitHub CI evidence is not JSON") from None
     if not isinstance(data, dict):
         raise CiEvidenceUnavailable("GitHub CI evidence is malformed")
