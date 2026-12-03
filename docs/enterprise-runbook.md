@@ -84,3 +84,21 @@ actually been configured and tested.
 For ingress readiness, `GET /health/ready` tests local integrity and SQLite
 health only. Continue to use the original runbook for TLS, secret management,
 egress policy and independent IdP/provider integration smoke tests.
+
+
+## M3.9 — ASGI and SQLite lifecycle safety
+
+The v0.4.11 environment factory acquires managed JWKS public keyset, admission
+journal, quota store, and execution store with a single exception-safe ownership
+stack. Configuration/engine construction failure closes resources already
+acquired, including the managed keyset. Normal shutdown happens through the
+ASGI lifespan. A server that never starts or never runs lifespan is not an
+accepted deployment configuration. Do **not** call the factory repeatedly
+without starting/closing each returned app.
+
+Checks: issue synthetic JWTs only in tests, confirm read-only `/health/ready`,
+exit the TestClient lifespan, and verify explicit closure of all four handles.
+The gateway has no authority to run provider writes or production deployment.
+No provider login, independent network attestation, TLS ingress or secret vault
+has been verified by these lifecycle tests. Keep M3 admission **NO-GO** until
+real staging and independent security review are completed.

@@ -66,6 +66,17 @@ class Store:
         self.connection.commit()
 
     @synchronized
+    def close(self) -> None:
+        """Release the execution SQLite connection under the same worker lock."""
+        self.connection.close()
+
+    def __enter__(self) -> "Store":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    @synchronized
     def start(self, request_id: str, workflow_id: str, version: str, spec_digest: str,
               *, principal_id: str) -> None:
         if not isinstance(principal_id, str) or not principal_id.strip() or len(principal_id) > 200:

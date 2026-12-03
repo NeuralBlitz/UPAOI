@@ -160,3 +160,24 @@ python -m compileall -q src
 - No live IdP or provider access, external notary, secret custody, or
   production deployment was exercised. GitHub CI must be verified separately
   on the exact branch and merged commit.
+
+
+## M3.9 — v0.4.11 enterprise resource cleanup candidate
+
+- Base source: PR #20 v0.4.10 (248 baseline unit tests); this change is stacked
+  on PR #20 while its hosted Actions matrix remains queued. Do not merge the
+  dependent PR before resolving the base CI/merge gate.
+- LIFO factory ownership stack closes managed OIDC public keyset, HMAC audit
+  journal, SQLite admission quota and execution store on **every tested failure
+  path** and ASGI lifespan shutdown.
+- Historical `test_enterprise_gateway.py` leaked three SQLite handles because
+  it did not enter `TestClient` lifespan. Rewritten to use a context manager;
+  standalone 36-test enterprise gateway suite completes without ResourceWarning
+  when run under Python 3.13 with tracemalloc and warnings enabled.
+- New lifecycle tests cover successful app shutdown, engine/HTTP/quota creation
+  failures, static JWKS compatibility, store context management and exceptional
+  scope exit. Assertions are independent of real GitHub/Notion traffic.
+- HTTP app version is loaded from installed distribution metadata (not stale
+  hard-coded 0.4.6). Full test/CI results must be checked separately.
+- This resolves identified local connection leaks; it does **not** establish
+  leak freedom of the complete product, HA failover, or production acceptance.

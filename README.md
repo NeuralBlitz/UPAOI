@@ -268,3 +268,21 @@ checkpoint**, provided the signer and the independently pinned minimum accepted
 count are not rolled back together. It cannot prove independent retention or
 stop replay on cloned hosts, and it does not automatically notarize each
 acceptance. See [M3.8 recovery and external checkpoint runbook](docs/m3-review-external-checkpoints.md). Live M3 and production remain NO-GO.
+
+### M3.9 — Enterprise pilot resource ownership (v0.4.11)
+
+The environment-configured HTTP application owns the read-only SQLite
+execution, audit, quota, and (when configured) managed public-keyset handles as
+one startup unit. The factory uses a LIFO cleanup stack to close previously
+acquired resources **on any construction exception**, including engine or HTTP
+app initialization failure. On successful startup, the ASGI lifespan shutdown
+owns that same stack and closes all handles. Test clients **must** use a
+context-managed lifespan (`with TestClient(app)`) to exercise resource cleanup.
+
+`Store` also supports explicit `close()` and Python context-manager usage.
+The HTTP app version is derived from installed package metadata instead of the
+former fixed `0.4.6` string. Six new cleanup/ownership tests and an exception-
+path test are included. This is **local service lifecycle hardening**, not
+provider credential verification, distributed availability, or a production
+readiness claim. M3 Issue #4 remains open. For pending v0.4.10 source integration,
+see PR #20; v0.4.11 is layered on top of that branch.

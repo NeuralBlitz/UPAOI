@@ -6,6 +6,7 @@ OIDC issuer key lifecycle management. No OAuth flows or tokens are logged.
 from __future__ import annotations
 
 import json
+from importlib.metadata import PackageNotFoundError, version as distribution_version
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from fastapi import Request
@@ -33,7 +34,13 @@ def create_app(gateway: EnterpriseGateway, *, max_body_bytes: int = 4096,
             if cleanup is not None:
                 cleanup()
 
-    app = FastAPI(title="UPAOI Read-only Enterprise Pilot", version="0.4.6", docs_url=None,
+    # Derive the running API version from the installed distribution rather
+    # than hard-coding a stale alpha version in the HTTP entrypoint.
+    try:
+        api_version = distribution_version("neuralblitz-upaoi-mvp")
+    except PackageNotFoundError:
+        api_version = "uninstalled-source-checkout"
+    app = FastAPI(title="UPAOI Read-only Enterprise Pilot", version=api_version, docs_url=None,
                   redoc_url=None, openapi_url=None, lifespan=lifespan)
 
     @app.middleware("http")
