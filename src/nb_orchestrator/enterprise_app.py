@@ -8,6 +8,7 @@ publicly or enable write-capable adapters.
 from __future__ import annotations
 
 import json
+from contextlib import ExitStack
 import os
 import re
 from pathlib import Path
@@ -74,59 +75,55 @@ def build_app_from_environment(environ: dict[str, str] | None = None):
         principal_limit = int(env.get("UPAOI_PRINCIPAL_REQUESTS_PER_MIN", "25"))
     except ValueError as exc:
         raise ValueError("invalid configured admission budget") from exc
-    if managed_keyset_path:
-        # Do not trust an environment JWKS when a pinned store is configured.
-        # Existing store and operator-held floor are mandatory; no auto-create.
-        try:
-            min_epoch = int(env.get("UPAOI_OIDC_KEYSET_MIN_EPOCH", "1"))
-            verifier = PinnedOidcKeyset(managed_keyset_path,
-                        issuer=env["UPAOI_OIDC_ISSUER"],
-                        audience=env["UPAOI_OIDC_AUDIENCE"],
-                        minimum_epoch=min_epoch)
-        except (ValueError, KeysetRejected):
-            raise RuntimeError("trusted operator keyset configuration invalid") from None
-    else:
-        verifier = OidcVerifier(issuer=env["UPAOI_OIDC_ISSUER"],
-                                audience=env["UPAOI_OIDC_AUDIENCE"], jwks=jwks)
-    audit = AuditJournal(env["UPAOI_AUDIT_DB"], signing_key=key)
-    try:
+    # Acquire the runtime resources as one ownership unit. In particular, a
+    # managed OIDC keyset must be closed if audit/quota/engine initialization
+    # fails; the prior nested try blocks leaked that verifier connection.
+    with ExitStack() as resources:
+        if managed_keyset_path:
+            # Existing store and operator-held epoch floor are mandatory.
+            try:
+                min_epoch = int(env.get("UPAOI_OIDC_KEYSET_MIN_EPOCH", "1"))
+                verifier = PinnedOidcKeyset(managed_keyset_path,
+                            issuer=env["UPAOI_OIDC_ISSUER"],
+                            audience=env["UPAOI_OIDC_AUDIENCE"],
+                            minimum_epoch=min_epoch)
+            except (ValueError, KeysetRejected):
+                raise RuntimeError("trusted operator keyset configuration invalid") from None
+            resources.callback(verifier.close)
+        else:
+            verifier = OidcVerifier(issuer=env["UPAOI_OIDC_ISSUER"],
+                                    audience=env["UPAOI_OIDC_AUDIENCE"], jwks=jwks)
+
+        audit = AuditJournal(env["UPAOI_AUDIT_DB"], signing_key=key)
+        resources.callback(audit.close)
         quota = QuotaLedger(env["UPAOI_ADMISSION_DB"], tenant_limit=tenant_limit,
                             principal_limit=principal_limit)
-    except Exception:
-        audit.close()
-        raise
-    try:
+        resources.callback(quota.close)
         store = Store(env["UPAOI_EXECUTION_DB"])
-        try:
-            engine, workflow = build_integration_engine(
-                store, allowed_repo=env["UPAOI_ALLOWED_REPO"],
-                allowed_page=env["UPAOI_ALLOWED_NOTION_PAGE"],
-            )
-            required_caps = frozenset(step.capability_id for step in workflow.steps)
-            tenant_scopes = frozenset({"github:repository:read", "notion:page:read"})
-            gateway = EnterpriseGateway(
-                engine=engine, verifier=verifier, audit=audit,
-                catalog={"source-inventory": workflow},
-                tenants={tenant: TenantPolicy(frozenset({"source-inventory"}),
-                                               required_caps, tenant_scopes)},
-                quota=quota, audit_anchor_reader=anchor_reader,
-            )
-        except Exception:
-            store.connection.close()
-            raise
-    except Exception:
-        quota.close()
-        audit.close()
-        raise
-    def cleanup() -> None:
-        # The application owns these resources; do not retain after ASGI shutdown.
-        store.connection.close()
-        quota.close()
-        audit.close()
-        if isinstance(verifier, PinnedOidcKeyset):
-            verifier.close()
+        resources.callback(store.close)
+        engine, workflow = build_integration_engine(
+            store, allowed_repo=env["UPAOI_ALLOWED_REPO"],
+            allowed_page=env["UPAOI_ALLOWED_NOTION_PAGE"],
+        )
+        required_caps = frozenset(step.capability_id for step in workflow.steps)
+        tenant_scopes = frozenset({"github:repository:read", "notion:page:read"})
+        gateway = EnterpriseGateway(
+            engine=engine, verifier=verifier, audit=audit,
+            catalog={"source-inventory": workflow},
+            tenants={tenant: TenantPolicy(frozenset({"source-inventory"}),
+                                           required_caps, tenant_scopes)},
+            quota=quota, audit_anchor_reader=anchor_reader,
+        )
 
-    return create_app(gateway, cleanup=cleanup)
+        # Lifespan now owns all connections. If app construction unexpectedly
+        # fails, close the transferred stack rather than leaking its resources.
+        owner = resources.pop_all()
+        try:
+            return create_app(gateway, cleanup=owner.close)
+        except BaseException:
+            owner.close()
+            raise
+
 
 
 # Launch with `uvicorn nb_orchestrator.enterprise_app:build_app_from_environment --factory`.

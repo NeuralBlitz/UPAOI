@@ -196,12 +196,12 @@ class EnterpriseTests(unittest.TestCase):
             "UPAOI_ADMISSION_DB": str(Path(self.temp.name)/"configured-admission.db"),
         }
         app=build_app_from_environment(config)
-        client=TestClient(app)
-        self.assertEqual(client.get("/health/live").status_code,200)
-        self.assertEqual(client.post("/v1/runs",json={"request_id":"r", "workflow_key":"source-inventory"}).status_code,401)
-        # The independently configured source workflow does not accept forged tenant overrides.
-        self.assertEqual(client.post("/v1/runs",headers={"Authorization":"Bearer "+self.token()},
-                          json={"request_id":"r", "workflow_key":"source-inventory", "tenant_id":"tenant-A"}).status_code,400)
+        # Enter FastAPI lifespan to close app-owned quota/audit/execution DBs.
+        with TestClient(app) as client:
+            self.assertEqual(client.get("/health/live").status_code, 200)
+            self.assertEqual(client.post("/v1/runs", json={"request_id": "r", "workflow_key": "source-inventory"}).status_code, 401)
+            self.assertEqual(client.post("/v1/runs", headers={"Authorization": "Bearer " + self.token()},
+                              json={"request_id": "r", "workflow_key": "source-inventory", "tenant_id": "tenant-A"}).status_code, 400)
 
     def test_reject_all_write_workflows_even_with_existing_engine(self):
         cap = Capability("local", "write", "1", ("write",), "P1", SCHEMA_IN, SCHEMA_OUT)

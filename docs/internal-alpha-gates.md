@@ -137,3 +137,19 @@ See [M3.7 runbook](m3-review-one-time.md). **M3 remains NO-GO**.
   evidence and live IdP/Notion/GitHub staging exercise.
 
 [Read M3.8 security runbook](m3-review-external-checkpoints.md). **NO-GO.**
+
+
+## M3.9 — lifecycle integration gate (v0.4.11)
+
+- [x] Local factory construction failures release already acquired SQLite
+  execution/audit/quota and managed public-keyset handles via `ExitStack`.
+- [x] Successful ASGI lifespan shutdown releases those four handles.
+- [x] Fixed the existing HTTP test that omitted lifespan entry; added
+  regression tests for constructor and shutdown paths.
+- [ ] Hosted GitHub Actions CI on this feature commit and post-merge `main`.
+- [ ] Real operator staging server shutdown/restart and credential-rotation
+  exercise; independent monitoring/DB connection audit.
+- [ ] Original provider log and tenant-isolation acceptance, external security
+  review and release sign-off.
+
+M3 remains NO-GO for production. M3.8 / PR #20 is a prerequisite branch.
