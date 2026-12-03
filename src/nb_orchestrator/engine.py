@@ -97,7 +97,7 @@ class Engine:
         if not request_id or len(request_id)>200:
             raise ValueError("invalid request id")
         ordered = self.ordered(workflow)
-        canonical = json.dumps(asdict(workflow),sort_keys=True,ensure_ascii=False)
+        canonical = json.dumps(asdict(workflow),sort_keys=True,ensure_ascii=False,allow_nan=False)
         digest = hashlib.sha256(canonical.encode()).hexdigest()
         try:
             self.store.start(request_id, workflow.workflow_id, workflow.version, digest,
