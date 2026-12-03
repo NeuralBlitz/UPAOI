@@ -36,6 +36,11 @@ def _validate_storage_paths(databases: list[str]) -> None:
             for name in paths)
             or len({str(name.resolve()) for name in paths}) != len(paths)):
         raise ValueError("pilot databases require distinct absolute physical paths")
+    for path in paths:
+        if any(parent.is_symlink() for parent in path.parents):
+            raise ValueError("pilot database parent must not be a symlink")
+        if path.exists() and not path.is_file():
+            raise ValueError("pilot database must be a regular file")
     for i, left in enumerate(paths):
         for right in paths[i+1:]:
             if left.exists() and right.exists() and os.path.samefile(left, right):
