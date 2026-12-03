@@ -99,3 +99,20 @@ connection reentrant lock. Readiness still checks SQLite availability rather
 than full file integrity or external provider status; failures return generic
 HTTP 503 without secrets. The test suite has deterministic lock-contention
 and negative HTTP regression cases, all using local mocks and SQLite.
+
+## M3.11 — GitHub CI evidence cannot authorize a release
+
+A release gate must not interpret a GitHub Actions run's mere existence,
+queued state, or an older successful attempt as a verified current commit.
+The read-only `ci-premerge` check requires the current PR and `main` SHAs to
+match operator expectations and verifies the latest exact-SHA workflow attempt
+and its complete Python 3.10/3.12/3.13 job matrix for **both** PR and main.
+Missing, failed, queued, truncated, inconsistent or unreachable evidence fails
+closed. No write endpoints are used and no API payload/credentials are logged.
+
+This is **advisory CI evidence** only. It does not impose GitHub branch
+protection, count code-review approvals, validate the GitHub workflow file
+against a separately pinned digest, eliminate TOCTOU, or authorize a merge or
+release. Operators must enforce GitHub's protected-branch and reviewer controls
+independently, use expected-head-SHA compare-and-swap on merge, and inspect the
+resulting `main` CI and audit records.

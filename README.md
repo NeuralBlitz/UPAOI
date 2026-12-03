@@ -1,4 +1,4 @@
-# NeuralBlitz UPAOI — governed agent orchestration Enterprise Pilot Candidate v0.4.12
+# NeuralBlitz UPAOI — governed agent orchestration Enterprise Pilot Candidate v0.4.13
 
 [![Test UPAOI](https://github.com/NeuralBlitz/UPAOI/actions/workflows/ci.yml/badge.svg)](https://github.com/NeuralBlitz/UPAOI/actions/workflows/ci.yml)
 
@@ -300,3 +300,15 @@ serialization. A closed or unusable Store fails readiness with HTTP 503.
 These are **local contract protections**, not reverse-proxy request-smuggling
 certification, proof of secure TLS ingress, or live provider staging evidence.
 External P1–P3 writes and production release remain disabled under M3 Issue #4.
+
+## M3.11: exact-SHA hosted CI evidence gate (v0.4.13)
+
+The new **read-only** `upaoi ci-premerge` command cross-checks GitHub's current
+PR and `main` SHA, the latest exact-SHA hosted workflow runs, and **all three**
+Python 3.10/3.12/3.13 job conclusions. It fails with a nonzero exit on
+queued/failed/missing/incomplete CI evidence, including when an older run passed
+but a newer one is queued. This is **not automatic merge approval** and does
+not override independent security review or branch protections.
+
+See [M3.11 CI evidence gate](docs/m3-ci-evidence-gate.md) for the exact CLI
+contract, credential rules, and concurrency limitations.

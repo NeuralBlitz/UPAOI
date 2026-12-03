@@ -168,3 +168,15 @@ M3 remains NO-GO for production. M3.8 / PR #20 is a prerequisite branch.
   integrated or hosted-verified. Local unit tests alone do not meet M3.
 - External IdP staging, real provider-side log reconciliation, independent
   checkpoint custody and third-party security review remain pending.
+
+
+## M3.11 — CI evidence before source integration
+
+- [x] Read-only exact-SHA PR/`main` CI evidence check with fail-closed pending,
+  failed, missing and malformed GitHub run/job metadata.
+- [x] Tests prevent older success from hiding a newer queued run.
+- [ ] Actual GitHub branch protection/required-review enforcement verified.
+- [ ] Post-merge CI on the final merge commit completed successfully.
+- [ ] External IdP, provider logs, protected audit custody and security signoff.
+
+A green CI-evidence report is **not** approval to merge, deploy, or close M3.

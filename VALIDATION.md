@@ -194,3 +194,16 @@ python -m compileall -q src
   HTTP 503. No real identity provider or external adapter was contacted.
 - **Hosted CI is pending until the exact new branch is pushed and tested.**
 - This hardening neither proves reverse-proxy safety nor approves production.
+
+
+## M3.11 — v0.4.13 exact-SHA hosted CI evidence gate
+
+- Read-only `ci-premerge` checks exact pull-request head and `main` base SHAs,
+  refuses drafts/nonmergeable or cross-repo heads, and checks the latest `Test UPAOI`
+  workflow run for the exact PR and current main commits.
+- Requires all three expected Python-version job names to be completed and
+  successful for both selected runs; queued, stale, failed, missing or incomplete
+  records cause HOLD. It never merges or approves production release.
+- New offline tests use mock GitHub API documents; no real IdP or provider tokens
+  required. Live GitHub API availability must be verified separately and its
+  result is not a substitute for protected branch rules.
