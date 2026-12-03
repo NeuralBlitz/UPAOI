@@ -134,7 +134,7 @@ class Store:
 
     def _event(self, request_id: str, name: str, step_id: str | None, detail: dict[str, Any]) -> None:
         self.connection.execute("INSERT INTO events (request_id,event_type,step_id,detail_json,created_at) VALUES (?,?,?,?,?)",
-                                (request_id,name,step_id,json.dumps(detail,sort_keys=True),utcnow()))
+                                (request_id,name,step_id,json.dumps(detail,sort_keys=True,allow_nan=False),utcnow()))
 
     @synchronized
     def emit(self, request_id: str, name: str, step_id: str | None = None, detail: dict | None = None) -> None:
@@ -151,7 +151,7 @@ class Store:
     @synchronized
     def store_step(self, request_id: str, step_id: str, output: dict[str, Any], *, verification: str) -> None:
         with self.connection:
-            self.connection.execute("INSERT INTO step_results VALUES (?,?,?,?)",(request_id,step_id,json.dumps(output,sort_keys=True),utcnow()))
+            self.connection.execute("INSERT INTO step_results VALUES (?,?,?,?)",(request_id,step_id,json.dumps(output,sort_keys=True,allow_nan=False),utcnow()))
             self._event(request_id,"STEP_COMPLETED",step_id,{"verification":verification})
 
     @synchronized
