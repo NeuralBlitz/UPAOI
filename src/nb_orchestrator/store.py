@@ -57,6 +57,7 @@ class Store:
             created_at TEXT NOT NULL
         );
         """)
+        self.connection.execute("CREATE INDEX IF NOT EXISTS events_request_seq ON events(request_id, seq)")
         # Additive migration. Pre-0.3 executions retain principal_id=NULL and are
         # deliberately inaccessible until an operator performs a trusted migration.
         columns = {row[1] for row in self.connection.execute("PRAGMA table_info(executions)")}
