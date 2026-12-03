@@ -1,0 +1,3 @@
+# Offline execution-store inspection
+
+Call the read-only Python helper against an operator-controlled, quiesced database or restored copy. It performs SQLite quick_check and foreign_key_check and returns only aggregate execution/event/checkpoint counts and outstanding claims. It is not a cryptographic integrity check, application-level replay check, or a backup/restore drill. SQLite may need accessible WAL/SHM sidecars; copy a database using supported backup procedures, never copy the main file alone during writes. Treat claims as reconciliation obligations rather than clearing them automatically. No production approval is implied.
