@@ -32,6 +32,6 @@ class ExternalAnchorFile:
             if not isinstance(parsed, dict):
                 raise ValueError("anchor must be an object")
             return parsed
-        except (OSError, UnicodeError, ValueError, TypeError):
+        except (OSError, UnicodeError, ValueError, TypeError, RecursionError):
             # Filesystem paths, data and secrets must never appear in error text.
             raise AuditIntegrityError("external audit checkpoint unavailable or invalid") from None
