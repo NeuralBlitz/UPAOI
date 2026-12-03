@@ -1,0 +1,36 @@
+name: M4 journal-consistency contract
+on:
+  pull_request:
+    paths: ['migrations/m4-journal-consistency.sql', 'tests/postgres/m4-journal-consistency.sql', '.github/workflows/m4-journal-consistency.yml', 'migrations/m4-*.sql']
+  push:
+    branches: [main]
+    paths: ['migrations/m4-journal-consistency.sql', 'tests/postgres/m4-journal-consistency.sql', '.github/workflows/m4-journal-consistency.yml', 'migrations/m4-*.sql']
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local-ci-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test isolated SQL contract
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for module in journal fencing effect-ledger fenced-effects journal-consistency; do
+            docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres < "migrations/m4-$module.sql"
+          done
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres < "tests/postgres/m4-journal-consistency.sql"
