@@ -1,4 +1,4 @@
-# NeuralBlitz UPAOI — governed agent orchestration Enterprise Pilot Candidate v0.4.10
+# NeuralBlitz UPAOI — governed agent orchestration Enterprise Pilot Candidate v0.4.13
 
 [![Test UPAOI](https://github.com/NeuralBlitz/UPAOI/actions/workflows/ci.yml/badge.svg)](https://github.com/NeuralBlitz/UPAOI/actions/workflows/ci.yml)
 
@@ -286,3 +286,29 @@ path test are included. This is **local service lifecycle hardening**, not
 provider credential verification, distributed availability, or a production
 readiness claim. M3 Issue #4 remains open. For pending v0.4.10 source integration,
 see PR #20; v0.4.11 is layered on top of that branch.
+
+
+### M3.10 — Strict HTTP admission and synchronized readiness (v0.4.12)
+
+The opt-in read-only gateway rejects ambiguous incoming `Content-Type` headers
+and duplicate JSON member names in `POST /v1/runs` before authentication,
+admission-budget accounting, audit submission, or adapter dispatch. The
+execution SQLite readiness probe now runs under the same `Store` lock used by
+worker methods, preventing cross-thread use of the shared connection without
+serialization. A closed or unusable Store fails readiness with HTTP 503.
+
+These are **local contract protections**, not reverse-proxy request-smuggling
+certification, proof of secure TLS ingress, or live provider staging evidence.
+External P1–P3 writes and production release remain disabled under M3 Issue #4.
+
+## M3.11: exact-SHA hosted CI evidence gate (v0.4.13)
+
+The new **read-only** `upaoi ci-premerge` command cross-checks GitHub's current
+PR and `main` SHA, the latest exact-SHA hosted workflow runs, and **all three**
+Python 3.10/3.12/3.13 job conclusions. It fails with a nonzero exit on
+queued/failed/missing/incomplete CI evidence, including when an older run passed
+but a newer one is queued. This is **not automatic merge approval** and does
+not override independent security review or branch protections.
+
+See [M3.11 CI evidence gate](docs/m3-ci-evidence-gate.md) for the exact CLI
+contract, credential rules, and concurrency limitations.

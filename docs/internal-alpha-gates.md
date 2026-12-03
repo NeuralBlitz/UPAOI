@@ -153,3 +153,30 @@ See [M3.7 runbook](m3-review-one-time.md). **M3 remains NO-GO**.
   review and release sign-off.
 
 M3 remains NO-GO for production. M3.8 / PR #20 is a prerequisite branch.
+
+
+## M3.10 — HTTP contract and SQLite readiness hardening (v0.4.12)
+
+- Exactly one JSON `Content-Type` header per run request; reject duplicated
+  headers or repeated JSON object field names before bearer verification,
+  quota allocation, audit writes or provider dispatch.
+- The execution-store readiness probe is synchronized with the worker
+  lock, and a closed/unavailable SQLite connection yields a sanitized 503.
+- Unit tests for ambiguous requests, oversized bodies, closed stores and
+  deterministic read/write lock contention. No network requests are made.
+- This change requires exact PR and `main` hosted CI before it can be called
+  integrated or hosted-verified. Local unit tests alone do not meet M3.
+- External IdP staging, real provider-side log reconciliation, independent
+  checkpoint custody and third-party security review remain pending.
+
+
+## M3.11 — CI evidence before source integration
+
+- [x] Read-only exact-SHA PR/`main` CI evidence check with fail-closed pending,
+  failed, missing and malformed GitHub run/job metadata.
+- [x] Tests prevent older success from hiding a newer queued run.
+- [ ] Actual GitHub branch protection/required-review enforcement verified.
+- [ ] Post-merge CI on the final merge commit completed successfully.
+- [ ] External IdP, provider logs, protected audit custody and security signoff.
+
+A green CI-evidence report is **not** approval to merge, deploy, or close M3.

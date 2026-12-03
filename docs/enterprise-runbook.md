@@ -102,3 +102,33 @@ The gateway has no authority to run provider writes or production deployment.
 No provider login, independent network attestation, TLS ingress or secret vault
 has been verified by these lifecycle tests. Keep M3 admission **NO-GO** until
 real staging and independent security review are completed.
+
+
+## M3.10 — HTTP admission / readiness negative checks (v0.4.12)
+
+On an isolated internal staging node, verify that the gateway rejects
+ambiguous duplicate `Content-Type` headers and JSON objects with repeated
+`workflow_key` or `request_id` fields with HTTP 400, **before** a provider
+call or quota consumption. `POST /v1/runs` still accepts one canonical
+JSON body with one authorization bearer token. Use a trusted ingress to reject
+ambiguous headers before they reach the application and to enforce TLS/egress
+policies. This application-level parser alone does **not** settle all HTTP
+request-smuggling or intermediary interpretation risks.
+
+During concurrent worker activity, `/health/ready` now probes the shared
+SQLite execution Store under its own RLock. A closed or broken database must
+produce sanitized HTTP 503. Treat liveness as process-only; readiness does not
+validate the hosted IdP or external GitHub/Notion APIs. Keep the M3 staging
+release gate open until those external checks are independently exercised.
+
+## M3.11 — Pre-merge hosted CI check
+
+Before integrating a PR, run `upaoi ci-premerge --pr-number N --expected-head
+<FULL_40_HEX_SHA> --expected-main <FULL_40_HEX_MAIN_SHA>` from an authenticated
+operator workstation. This tool does **not** change GitHub state. A nonzero
+exit/`HOLD` is a mandatory stop; the diagnostic reason is deliberately generic.
+Even `CI_EVIDENCE_VERIFIED` is only a confirmation of hosted test metadata,
+not approval to merge or deploy. Independent review, protected-branch rules,
+new-merge-commit CI and M3 live provider acceptance remain separate.
+
+[Read exact evidence and incident procedures](m3-ci-evidence-gate.md).

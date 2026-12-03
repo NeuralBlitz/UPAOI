@@ -181,3 +181,29 @@ python -m compileall -q src
   hard-coded 0.4.6). Full test/CI results must be checked separately.
 - This resolves identified local connection leaks; it does **not** establish
   leak freedom of the complete product, HA failover, or production acceptance.
+
+
+## M3.10 — v0.4.12 strict HTTP parsing and readiness serialization
+
+- v0.4.11 source baseline: **255/255 local tests** and an exact-file-equivalent
+  GitHub merge of PRs #21 then #20. Main commit:
+  `64372475402f263ef5b2a7539ce926e18d3941a0`.
+- Ten new offline regression tests for duplicate JSON member names, repeated
+  HTTP `Content-Type`, successful canonical admission, pre-dispatch 400/413,
+  synchronized store health probes, failed closed-store readiness and generic
+  HTTP 503. No real identity provider or external adapter was contacted.
+- **Hosted CI is pending until the exact new branch is pushed and tested.**
+- This hardening neither proves reverse-proxy safety nor approves production.
+
+
+## M3.11 — v0.4.13 exact-SHA hosted CI evidence gate
+
+- Read-only `ci-premerge` checks exact pull-request head and `main` base SHAs,
+  refuses drafts/nonmergeable or cross-repo heads, and checks the latest `Test UPAOI`
+  workflow run for the exact PR and current main commits.
+- Requires all three expected Python-version job names to be completed and
+  successful for both selected runs; queued, stale, failed, missing or incomplete
+  records cause HOLD. It never merges or approves production release.
+- New offline tests use mock GitHub API documents; no real IdP or provider tokens
+  required. Live GitHub API availability must be verified separately and its
+  result is not a substitute for protected branch rules.
