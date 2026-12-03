@@ -66,6 +66,8 @@ class AuditJournal:
         if set(attributes) - {"workflow_key", "status", "reason_code"}:
             raise ValueError("unexpected audit attribute")
         raw = self._encode(attributes)
+        # Sign the exact serialized snapshot rather than a mutable caller object.
+        attributes = json.loads(raw)
         if len(raw) > 1024:
             raise ValueError("audit metadata exceeds size limit")
         stamp = datetime.now(timezone.utc).isoformat()
