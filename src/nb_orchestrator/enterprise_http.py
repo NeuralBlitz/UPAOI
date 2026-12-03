@@ -74,9 +74,25 @@ def create_app(gateway: EnterpriseGateway, *, max_body_bytes: int = 4096,
                 raise HTTPException(status_code=413, detail="request body too large")
             chunks.append(chunk)
         try:
-            if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
-                raise ValueError("bad content type")
-            document = json.loads(b"".join(chunks))
+            # RFC 9110 field duplication and duplicate JSON members can be
+            # interpreted differently by intermediaries. Reject ambiguity
+            # before any identity check, quota use, audit or adapter call.
+            content_types = [v for k, v in request.scope.get("headers", [])
+                             if k.lower() == b"content-type"]
+            if (len(content_types) != 1 or
+                    content_types[0].decode("latin-1").split(";")[0].strip().lower()
+                    != "application/json"):
+                raise ValueError("missing or ambiguous content type")
+
+            def unique_members(pairs):
+                result = {}
+                for key, value in pairs:
+                    if key in result:
+                        raise ValueError("duplicate JSON field")
+                    result[key] = value
+                return result
+
+            document = json.loads(b"".join(chunks), object_pairs_hook=unique_members)
             if (not isinstance(document, dict) or set(document) != {"workflow_key", "request_id"}
                     or not all(isinstance(v, str) for v in document.values())):
                 raise ValueError("unexpected request payload")

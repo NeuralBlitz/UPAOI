@@ -83,3 +83,19 @@ There is no automatic checkpoint signing, externally immutable registry,
 cross-verifier fencing, or global exactly-once delivery. The status always
 remains non-authoritative for production. See
 [M3.8 checkpoint procedure](m3-review-external-checkpoints.md).
+
+
+### M3.10 strict HTTP envelope and readiness boundary (v0.4.12)
+
+HTTP admission requires exactly one `Content-Type: application/json` header,
+rejects repeated JSON keys rather than silently trusting the last occurrence,
+and rejects malformed or oversized JSON before identity lookup and adapter
+dispatch. This reduces inconsistent request interpretation at the application
+boundary; a separately managed ingress/proxy still must enforce consistent
+HTTP parsing, TLS, body limits and request-header normalization.
+
+`Store.ping()` is synchronized with read/write operations through its per-
+connection reentrant lock. Readiness still checks SQLite availability rather
+than full file integrity or external provider status; failures return generic
+HTTP 503 without secrets. The test suite has deterministic lock-contention
+and negative HTTP regression cases, all using local mocks and SQLite.

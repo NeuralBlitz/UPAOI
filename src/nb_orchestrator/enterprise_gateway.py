@@ -127,6 +127,7 @@ class EnterpriseGateway:
         # A retired/corrupt operator keyset must fail readiness, not just token auth.
         if hasattr(self.verifier, "snapshot"):
             self.verifier.snapshot()
-        self.engine.store.connection.execute("SELECT 1").fetchone()
+        # Never bypass the Store's RLock while ASGI workers update SQLite.
+        self.engine.store.ping()
         if self.quota is not None:
             self.quota.ping()

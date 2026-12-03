@@ -153,3 +153,18 @@ See [M3.7 runbook](m3-review-one-time.md). **M3 remains NO-GO**.
   review and release sign-off.
 
 M3 remains NO-GO for production. M3.8 / PR #20 is a prerequisite branch.
+
+
+## M3.10 — HTTP contract and SQLite readiness hardening (v0.4.12)
+
+- Exactly one JSON `Content-Type` header per run request; reject duplicated
+  headers or repeated JSON object field names before bearer verification,
+  quota allocation, audit writes or provider dispatch.
+- The execution-store readiness probe is synchronized with the worker
+  lock, and a closed/unavailable SQLite connection yields a sanitized 503.
+- Unit tests for ambiguous requests, oversized bodies, closed stores and
+  deterministic read/write lock contention. No network requests are made.
+- This change requires exact PR and `main` hosted CI before it can be called
+  integrated or hosted-verified. Local unit tests alone do not meet M3.
+- External IdP staging, real provider-side log reconciliation, independent
+  checkpoint custody and third-party security review remain pending.

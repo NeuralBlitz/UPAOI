@@ -66,6 +66,16 @@ class Store:
         self.connection.commit()
 
     @synchronized
+    def ping(self) -> None:
+        """Probe the execution connection under the same lock as worker writes.
+
+        This is a liveness check, not a full SQLite integrity audit. A closed
+        or unusable connection raises and the HTTP readiness boundary fails shut.
+        """
+        if self.connection.execute("SELECT 1").fetchone() != (1,):
+            raise sqlite3.DatabaseError("execution store probe failed")
+
+    @synchronized
     def close(self) -> None:
         """Release the execution SQLite connection under the same worker lock."""
         self.connection.close()
