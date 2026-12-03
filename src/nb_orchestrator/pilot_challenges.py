@@ -167,7 +167,7 @@ def _private_database_path(db_path: str | Path, *, create: bool) -> Path:
         try:
             f = os.fstat(fd)
             if (not stat.S_ISREG(f.st_mode) or f.st_uid != os.getuid()
-                    or f.st_mode & 0o077):
+                    or f.st_mode & 0o077 or f.st_nlink != 1):
                 raise ValueError()
         finally:
             os.close(fd)
