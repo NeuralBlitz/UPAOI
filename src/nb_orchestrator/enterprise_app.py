@@ -66,6 +66,8 @@ def build_app_from_environment(environ: dict[str, str] | None = None):
     anchor_path = env.get("UPAOI_EXTERNAL_AUDIT_ANCHOR_FILE", "")
     if anchor_required == "1" and not anchor_path:
         raise RuntimeError("independently retained audit checkpoint required")
+    if anchor_path:
+        _validate_storage_paths([*databases, anchor_path])
     anchor_reader = ExternalAnchorFile(anchor_path) if anchor_path else None
     try:
         key = bytes.fromhex(env["UPAOI_AUDIT_KEY_HEX"])
