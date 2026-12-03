@@ -54,7 +54,7 @@ class CiGateContractTests(unittest.TestCase):
         self.assertEqual(v["state"], "CI_EVIDENCE_VERIFIED")
         self.assertFalse(v["merge_approved"])
         self.assertFalse(v["release_approved"])
-        self.assertEqual(len(self.fixture.calls), 6)
+        self.assertEqual(len(self.fixture.calls), 8)
 
     def test_main_sha_moved_fails_before_fetching_ci(self):
         self.fixture.data[f"{ROOT}/git/ref/heads/main"]["object"]["sha"] = HEAD
@@ -121,6 +121,36 @@ class CiGateContractTests(unittest.TestCase):
         key=f"{ROOT}/actions/runs?head_sha={HEAD}&event=pull_request&per_page=100"
         self.fixture.data[key]["workflow_runs"] = []
         self.fixture.data[key]["total_count"] = 0
+        self.assertEqual(self.check().state, "HOLD")
+
+    def test_inconsistent_run_counts_and_duplicate_ids_fail_closed(self):
+        key = f"{ROOT}/actions/runs?head_sha={HEAD}&event=pull_request&per_page=100"
+        original = copy.deepcopy(self.fixture.data[key])
+        for count in (-1, 0, 2, True):
+            with self.subTest(count=count), self.assertRaises(CiEvidenceUnavailable):
+                self.fixture.data[key] = {**original, "total_count": count}
+                self.check()
+        self.fixture.data[key] = {"total_count": 2,
+                                  "workflow_runs": original["workflow_runs"] * 2}
+        with self.assertRaises(CiEvidenceUnavailable):
+            self.check()
+
+    def test_malformed_job_names_hold_without_type_error(self):
+        key = f"{ROOT}/actions/runs/992/jobs?per_page=100"
+        self.fixture.data[key]["jobs"][0]["name"] = ["not a name"]
+        self.assertEqual(self.check().state, "HOLD")
+
+    def test_ref_change_during_ci_fetch_holds(self):
+        key = f"{ROOT}/git/ref/heads/main"
+        def moving_fetch(path):
+            result = self.fixture.fetch(path)
+            if path == key:
+                self.fixture.data[key]["object"]["sha"] = HEAD
+            return result
+        self.assertEqual(verify_ci_evidence(22, HEAD, MAIN, moving_fetch).state, "HOLD")
+
+    def test_wrong_pr_number_holds(self):
+        self.fixture.data[f"{ROOT}/pulls/22"]["number"] = 23
         self.assertEqual(self.check().state, "HOLD")
 
     def test_malformed_inputs_and_invalid_api_paths_denied(self):

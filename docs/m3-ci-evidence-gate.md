@@ -24,7 +24,8 @@ The command exits **0** and prints `CI_EVIDENCE_VERIFIED` only when all checks b
 - On **that exact main SHA**, the latest matching `Test UPAOI` `push` workflow run has `status=completed` and `conclusion=success`.
 - On **that exact PR SHA**, the latest matching `Test UPAOI` `pull_request` workflow run has `status=completed` and `conclusion=success`.
 - Each selected run's **entire** GitHub job listing consists of the three successful, completed jobs named `unit-tests (3.10)`, `unit-tests (3.12)`, and `unit-tests (3.13)`. Duplicate names, missing jobs, incomplete pages or any failure produce HOLD.
-- A newer queued/failed matching run overrides an older successful run. Missing or malformed API evidence fails closed.
+- A newer queued/failed matching run overrides an older successful run. Missing or malformed API evidence fails closed. Run and job counts must exactly match the returned rows; duplicate matching run IDs and invalid job names are rejected.
+- After the two CI checks succeed, PR identity and the current main ref are fetched again. Any intervening change detected by these reads produces HOLD. This narrows, but does not eliminate, the race before merge.
 
 **Scope:** This is an **advisory CI evidence check**, not an enforcement control. There remains a TOCTOU interval between a successful check and a GitHub merge. Recheck immediately before any merge, use GitHub's `expected_head_sha` compare-and-swap in the merge request, and independently verify the new `main` commit and its own hosted CI. GitHub branch protection, code-owner review, vulnerability scanning, deployment policies and authorized human security approval remain separate controls. It does not assert production readiness.
 

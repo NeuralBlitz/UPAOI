@@ -80,9 +80,12 @@ def github_json(path: str) -> dict[str, Any]:
 
 
 def _one_run(runs: dict[str, Any], *, sha: str, event: str) -> dict[str, Any] | None:
+    if not isinstance(runs, dict):
+        raise CiEvidenceUnavailable("workflow run evidence is malformed")
     items = runs.get("workflow_runs")
     if (not isinstance(items, list) or type(runs.get("total_count")) is not int
-            or runs["total_count"] > len(items)):
+            or runs["total_count"] != len(items)
+            or any(not isinstance(row, dict) for row in items)):
         raise CiEvidenceUnavailable("workflow run list is incomplete or malformed")
     candidates = [v for v in items if isinstance(v, dict)
                   and v.get("head_sha") == sha and v.get("name") == WORKFLOW
@@ -90,8 +93,10 @@ def _one_run(runs: dict[str, Any], *, sha: str, event: str) -> dict[str, Any] | 
     if not candidates:
         return None
     # A queued/failed newer attempt cannot be obscured by an older success.
-    if any(type(v.get("id")) is not int or v["id"] <= 0 for v in candidates):
+    if any(type(v.get("id")) is not int or not 1 <= v["id"] < 10**16 for v in candidates):
         raise CiEvidenceUnavailable("workflow run id is malformed")
+    if len({v["id"] for v in candidates}) != len(candidates):
+        raise CiEvidenceUnavailable("duplicate workflow run id")
     return max(candidates, key=lambda v: v["id"])
 
 
@@ -99,18 +104,23 @@ def _passed(run: dict[str, Any] | None, get: Callable[[str], dict[str, Any]]) ->
     if run is None or run.get("status") != "completed" or run.get("conclusion") != "success":
         return False
     jobs = get(f"/repos/NeuralBlitz/UPAOI/actions/runs/{run['id']}/jobs?per_page=100")
+    if not isinstance(jobs, dict):
+        raise CiEvidenceUnavailable("CI job evidence malformed")
     rows = jobs.get("jobs")
-    if not isinstance(rows, list) or jobs.get("total_count") != len(rows):
+    if (not isinstance(rows, list) or type(jobs.get("total_count")) is not int
+            or jobs["total_count"] != len(rows)):
         raise CiEvidenceUnavailable("CI job evidence incomplete")
     names = [row.get("name") for row in rows if isinstance(row, dict)]
-    if len(rows) != len(REQUIRED_JOBS) or len(names) != len(rows) or set(names) != REQUIRED_JOBS:
+    if (len(rows) != len(REQUIRED_JOBS) or len(names) != len(rows)
+            or any(not isinstance(name, str) for name in names)
+            or set(names) != REQUIRED_JOBS):
         return False
     return all(row.get("status") == "completed" and row.get("conclusion") == "success"
                for row in rows)
 
 
 def verify_ci_evidence(pr_number: int, expected_head: str, expected_main: str,
-                       get: Callable[[str], dict[str, Any]] = github_json) -> GateVerdict:
+                       get: Callable[[str], dict[str, Any]] | None = None) -> GateVerdict:
     """Require current PR + current main to have exact-SHA green hosted CI.
 
     The result does not perform any merge, infer repository protections or
@@ -127,29 +137,45 @@ def verify_ci_evidence(pr_number: int, expected_head: str, expected_main: str,
         return GateVerdict("CI_EVIDENCE_VERIFIED" if ready else "HOLD", reason,
                            pr_number, expected_head, expected_main)
 
-    pr = get(f"/repos/NeuralBlitz/UPAOI/pulls/{pr_number}")
-    main_ref = get("/repos/NeuralBlitz/UPAOI/git/ref/heads/main")
-    if (not isinstance(main_ref.get("object"), dict)
-            or main_ref["object"].get("sha") != expected_main):
-        return verdict("main SHA changed or unavailable")
-    head = pr.get("head")
-    base = pr.get("base")
-    if not isinstance(head, dict) or not isinstance(base, dict):
-        return verdict("pull request identity unavailable")
-    if (pr.get("state") != "open" or pr.get("draft") is not False
-            or pr.get("mergeable") is not True or head.get("sha") != expected_head
-            or base.get("ref") != "main" or base.get("sha") != expected_main
-            or not isinstance(head.get("repo"), dict)
-            or not isinstance(base.get("repo"), dict)
-            or head["repo"].get("full_name") != REPOSITORY
-            or base["repo"].get("full_name") != REPOSITORY):
-        return verdict("pull request not currently merge-ready or refs changed")
+    if get is None:
+        get = github_json
+
+    def check_refs() -> str | None:
+        pr = get(f"/repos/NeuralBlitz/UPAOI/pulls/{pr_number}")
+        main_ref = get("/repos/NeuralBlitz/UPAOI/git/ref/heads/main")
+        if (not isinstance(pr, dict) or pr.get("number") != pr_number
+                or not isinstance(main_ref, dict)
+                or not isinstance(main_ref.get("object"), dict)
+                or main_ref["object"].get("sha") != expected_main):
+            return "main SHA changed or unavailable"
+        head = pr.get("head")
+        base = pr.get("base")
+        if not isinstance(head, dict) or not isinstance(base, dict):
+            return "pull request identity unavailable"
+        if (pr.get("state") != "open" or pr.get("draft") is not False
+                or pr.get("mergeable") is not True or head.get("sha") != expected_head
+                or base.get("ref") != "main" or base.get("sha") != expected_main
+                or not isinstance(head.get("repo"), dict)
+                or not isinstance(base.get("repo"), dict)
+                or head["repo"].get("full_name") != REPOSITORY
+                or base["repo"].get("full_name") != REPOSITORY):
+            return "pull request not currently merge-ready or refs changed"
+
+        return None
+
+    reason = check_refs()
+    if reason is not None:
+        return verdict(reason)
 
     for sha, event in ((expected_main, "push"), (expected_head, "pull_request")):
         runs = get(f"/repos/NeuralBlitz/UPAOI/actions/runs?head_sha={sha}&event={event}&per_page=100")
         run = _one_run(runs, sha=sha, event=event)
         if not _passed(run, get):
             return verdict(f"required {event} CI evidence missing, queued, or unsuccessful")
+    # Narrow (but cannot eliminate) the check/merge race by reading refs again.
+    reason = check_refs()
+    if reason is not None:
+        return verdict(reason)
     return verdict("exact-SHA hosted CI matrix passed; independent review still required", ready=True)
 
 
