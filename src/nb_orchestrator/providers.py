@@ -148,12 +148,20 @@ def canonical_page_id(value: str) -> str:
         raise ValueError("invalid Notion page UUID") from None
 
 
+def _notion_plain_text(rich: list) -> str:
+    if any(not isinstance(part, dict) or not isinstance(part.get("plain_text", ""), str) for part in rich):
+        raise DataIntegrityError("Notion rich text malformed")
+    return "".join(part.get("plain_text", "") for part in rich)
+
+
 def notion_title(properties: dict[str, Any]) -> str:
+    if not isinstance(properties, dict):
+        raise DataIntegrityError("Notion page properties malformed")
     for prop in properties.values():
         if isinstance(prop, dict) and prop.get("type") == "title":
             rich = prop.get("title", [])
             if isinstance(rich, list):
-                return "".join(item.get("plain_text", "") for item in rich if isinstance(item, dict))[:300] or "Untitled"
+                return _notion_plain_text(rich)[:300] or "Untitled"
     return "Untitled"
 
 
@@ -190,7 +198,7 @@ class NotionPageReader:
             value = item.get(typ, {}) if isinstance(typ, str) else {}
             rich = value.get("rich_text", []) if isinstance(value, dict) else []
             if isinstance(rich, list):
-                pieces.append("".join(part.get("plain_text", "") for part in rich if isinstance(part, dict)))
+                pieces.append(_notion_plain_text(rich))
         excerpt = "\n".join(x for x in pieces if x)[:2000]
         url = page.get("url")
         if not isinstance(url, str) or not url.startswith("https://www.notion.so/") and not url.startswith("https://notion.so/"):
