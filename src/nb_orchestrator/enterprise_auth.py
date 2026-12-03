@@ -33,7 +33,8 @@ class OidcVerifier:
         import jwt
         if not issuer.startswith("https://") or not audience or not tenant_claim:
             raise ValueError("OIDC issuer must be HTTPS with a configured audience and tenant claim")
-        if not (0 <= leeway_seconds <= 60 and 30 <= max_token_lifetime <= 3600):
+        if (type(leeway_seconds) is not int or type(max_token_lifetime) is not int
+                or not (0 <= leeway_seconds <= 60 and 30 <= max_token_lifetime <= 3600)):
             raise ValueError("OIDC token validity bounds outside security policy")
         if not isinstance(jwks, dict) or not isinstance(jwks.get("keys"), list):
             raise ValueError("trusted public JWKS required")
