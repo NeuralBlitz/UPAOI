@@ -51,11 +51,12 @@ def verify_source_reads(*, repo: str, page_id: str,
         raise PreflightFailed('preflight authorization or source configuration rejected') from None
     try:
         github = github_reader({'owner': owner, 'repo': name})
-        notion = notion_reader({'page_id': canonical_page})
         if (not isinstance(github, dict) or github.get('provider') != 'github'
                 or github.get('full_name') != repo
-                or github.get('url') != 'https://github.com/' + repo
-                or not isinstance(notion, dict) or notion.get('provider') != 'notion'
+                or github.get('url') != 'https://github.com/' + repo):
+            raise ValueError('provider response did not match source')
+        notion = notion_reader({'page_id': canonical_page})
+        if (not isinstance(notion, dict) or notion.get('provider') != 'notion'
                 or notion.get('page_id') != canonical_page):
             raise ValueError('provider response did not match source')
     except Exception:
