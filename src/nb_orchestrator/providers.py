@@ -82,8 +82,18 @@ class ReadOnlyTransport:
         if len(data) > self.max_json_bytes:
             raise ProviderError("provider response exceeds size limit")
         try:
-            obj = json.loads(data)
-        except (ValueError, UnicodeDecodeError):
+            def unique_members(pairs):
+                result = {}
+                for key, value in pairs:
+                    if key in result:
+                        raise ValueError("duplicate provider field")
+                    result[key] = value
+                return result
+            def reject_constant(value):
+                raise ValueError("invalid provider constant")
+            obj = json.loads(data.decode("utf-8"), object_pairs_hook=unique_members,
+                             parse_constant=reject_constant)
+        except (ValueError, UnicodeDecodeError, RecursionError):
             raise ProviderError("provider returned invalid JSON") from None
         if not isinstance(obj, dict):
             raise DataIntegrityError("provider JSON object expected")
