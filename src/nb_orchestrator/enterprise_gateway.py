@@ -7,6 +7,7 @@ approval. Callers present asymmetric signed JWTs validated by OidcVerifier.
 from __future__ import annotations
 
 import hashlib
+from copy import deepcopy
 import json
 import re
 from dataclasses import dataclass
@@ -44,7 +45,8 @@ class EnterpriseGateway:
         else:
             audit.verify()
         self.engine, self.verifier, self.audit = engine, verifier, audit
-        self.catalog, self.tenants, self.max_steps, self.quota = catalog, tenants, max_steps, quota
+        self.catalog, self.tenants = deepcopy(catalog), deepcopy(tenants)
+        self.max_steps, self.quota = max_steps, quota
         self.audit_anchor_reader = audit_anchor_reader
         for key, workflow in catalog.items():
             if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_.-]{0,95}", key):
