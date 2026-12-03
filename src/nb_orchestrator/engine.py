@@ -1,6 +1,7 @@
 """Fail-closed deterministic DAG execution with checkpoints and policy decisions."""
 from __future__ import annotations
 import hashlib
+from copy import deepcopy
 import json
 import re
 from uuid import uuid4
@@ -65,7 +66,7 @@ class Engine:
                 if not isinstance(value,dict) or part not in value:
                     raise ValueError(f"missing reference field: {ref}")
                 value = value[part]
-            return value
+            return deepcopy(value)
         if isinstance(data,dict):
             return {k:Engine._resolve(v,outputs,deps) for k,v in data.items()}
         if isinstance(data,list):
