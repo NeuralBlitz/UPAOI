@@ -15,7 +15,7 @@ from .enterprise_auth import AuthenticationDenied
 from .enterprise_keysets import KeysetRejected
 from .enterprise_audit import AuditIntegrityError
 from .enterprise_gateway import AuthorizationDenied, EnterpriseGateway
-from .enterprise_quota import AdmissionQuotaExceeded
+from .enterprise_quota import AdmissionQuotaExceeded, AdmissionQuotaUnavailable
 
 
 def create_app(gateway: EnterpriseGateway, *, max_body_bytes: int = 4096,
@@ -92,11 +92,11 @@ def create_app(gateway: EnterpriseGateway, *, max_body_bytes: int = 4096,
                     result[key] = value
                 return result
 
-            document = json.loads(b"".join(chunks), object_pairs_hook=unique_members)
+            document = json.loads(b"".join(chunks).decode("utf-8"), object_pairs_hook=unique_members)
             if (not isinstance(document, dict) or set(document) != {"workflow_key", "request_id"}
                     or not all(isinstance(v, str) for v in document.values())):
                 raise ValueError("unexpected request payload")
-        except (ValueError, UnicodeDecodeError):
+        except (ValueError, UnicodeDecodeError, RecursionError):
             raise HTTPException(status_code=400, detail="invalid request payload") from None
         # A duplicate Authorization header creates ambiguous credentials.
         if sum(k.lower() == b"authorization" for k, _ in request.scope.get("headers", [])) != 1:
@@ -117,6 +117,8 @@ def create_app(gateway: EnterpriseGateway, *, max_body_bytes: int = 4096,
         except AdmissionQuotaExceeded as exc:
             raise HTTPException(status_code=429, detail="request admission limit reached",
                                 headers={"Retry-After": str(exc.retry_after_seconds)}) from None
+        except AdmissionQuotaUnavailable:
+            raise HTTPException(status_code=503, detail="service admission unavailable") from None
         except AuditIntegrityError:
             # Audit rollback/missing checkpoints disable admission; no provider call.
             raise HTTPException(status_code=503, detail="service audit integrity unavailable") from None

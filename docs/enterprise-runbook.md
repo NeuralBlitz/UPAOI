@@ -132,3 +132,23 @@ not approval to merge or deploy. Independent review, protected-branch rules,
 new-merge-commit CI and M3 live provider acceptance remain separate.
 
 [Read exact evidence and incident procedures](m3-ci-evidence-gate.md).
+
+## M3.13 — Admission clock integrity
+
+The quota database now records a persistent highest accepted wall-clock bucket
+in the same transaction as counters and pruning. A backward jump into an
+older bucket or invalid clock makes admission and readiness fail closed (503).
+A jump inside the same bucket does not reset counters. The window duration
+must match the persisted duration on every connection; configure identical
+limits across workers. For a legacy database, migration derives the floor from
+its surviving rows; stop old binaries, back up the database and retain the
+original window duration before upgrading. Mixed old/new writers are unsupported.
+
+On clock failure, isolate the node, diagnose trusted time synchronization and
+preserve the ledger. Resume only after time reaches the stored bucket and an
+operator validates the cause. Never delete the ledger merely to regain budget.
+A forward clock jump can still advance the floor and cause availability loss
+if time is corrected backward; this is not a trusted external time source,
+rollback-proof storage, or a distributed rate limiter. Ingress limits remain
+mandatory. A restored/deleted database can lose its floor; external protection
+and restore validation remain open M4 requirements.

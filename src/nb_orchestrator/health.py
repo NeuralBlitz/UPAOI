@@ -29,13 +29,22 @@ class HealthSnapshot:
         entries = []
         seen = set()
         for item in raw["items"]:
+            if not isinstance(item, dict):
+                raise ValueError("health record must be an object")
             name = item.get("plugin")
             status = item.get("status")
-            if not isinstance(name, str) or not name or name in seen or status not in STATUSES:
+            if not isinstance(name, str) or not name or name in seen or not isinstance(status, str) or status not in STATUSES:
                 raise ValueError("duplicate or invalid health record")
+            if (item.get("test") is not None and not isinstance(item["test"], str)) or not isinstance(item.get("details", ""), str):
+                raise ValueError("invalid health observation metadata")
             seen.add(name)
             entries.append(HealthObservation(name,status,item.get("test"),item.get("details", "")))
-        if len(entries) != raw.get("summary", {}).get("exposed"):
+        summary = raw.get("summary")
+        if not isinstance(summary, dict):
+            raise ValueError("health summary must be an object")
+        expected = {s: sum(e.status == s for e in entries) for s in STATUSES}
+        expected.update(exposed=len(entries), tested=len(entries)-expected["not_tested"])
+        if any(type(summary.get(k)) is not int or summary[k] != v for k, v in expected.items()):
             raise ValueError("health inventory count mismatch")
         return cls(str(raw.get("date", "unknown")), tuple(entries))
 
