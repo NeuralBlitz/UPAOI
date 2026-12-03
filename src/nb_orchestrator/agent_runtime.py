@@ -75,7 +75,7 @@ class SpecialistRuntime:
     def _clone_json(value: Any, *, limit: int) -> Any:
         try:
             raw = json.dumps(value, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
-        except (ValueError, TypeError, OverflowError):
+        except (ValueError, TypeError, OverflowError, RecursionError):
             raise DispatchDenied("handoff must contain ordinary JSON data") from None
         try:
             size = len(raw.encode("utf-8"))
