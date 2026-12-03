@@ -1,6 +1,7 @@
 """Contract-aware capability catalog and deterministic candidate ranking."""
 from __future__ import annotations
 from .models import Capability
+from jsonschema import Draft202012Validator
 
 
 class Registry:
@@ -14,6 +15,8 @@ class Registry:
             raise ValueError("reliability must be between 0 and 1")
         if capability.id in self._items:
             raise ValueError(f"duplicate capability: {capability.id}")
+        Draft202012Validator.check_schema(capability.input_schema)
+        Draft202012Validator.check_schema(capability.output_schema)
         self._items[capability.id] = capability
 
     def get(self, capability_id: str) -> Capability:
