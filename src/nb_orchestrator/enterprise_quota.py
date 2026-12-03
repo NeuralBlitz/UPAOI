@@ -87,7 +87,10 @@ class QuotaLedger:
         return row[1]
 
     def _current_window(self) -> tuple[int, int]:
-        value = self.clock()
+        try:
+            value = self.clock()
+        except Exception:
+            raise AdmissionQuotaUnavailable("admission clock unavailable") from None
         # Reject booleans, NaN, infinity, negative or unrepresentable dates.
         if type(value) not in (float, int) or not 0 <= value < 253402300800:
             raise AdmissionQuotaUnavailable("admission clock unavailable")
