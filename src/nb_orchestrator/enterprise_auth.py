@@ -37,6 +37,8 @@ class OidcVerifier:
             raise ValueError("OIDC token validity bounds outside security policy")
         if not isinstance(jwks, dict) or not isinstance(jwks.get("keys"), list):
             raise ValueError("trusted public JWKS required")
+        if not 1 <= len(jwks["keys"]) <= 64:
+            raise ValueError("trusted public key count outside bounds")
         keys = {}
         for key in jwks["keys"]:
             if not isinstance(key, dict):
@@ -48,7 +50,10 @@ class OidcVerifier:
                     or any(private in key for private in ("d", "p", "q", "dp", "dq", "qi"))):
                 raise ValueError("only unique RSA public signing keys with RS256 are permitted")
             try:
-                keys[kid] = jwt.PyJWK.from_dict(key, algorithm="RS256").key
+                public_key = jwt.PyJWK.from_dict(key, algorithm="RS256").key
+                if not 2048 <= public_key.key_size <= 8192:
+                    raise ValueError("RSA key strength outside bounds")
+                keys[kid] = public_key
             except Exception as exc:
                 raise ValueError("invalid public signing key") from exc
         if not keys:
