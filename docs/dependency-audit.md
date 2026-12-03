@@ -1,0 +1,3 @@
+# Dependency audit (M4 security)
+
+The workflow resolves the package's CI and enterprise extras in a separate environment and audits resolved dependency versions using pip-audit. It must fail on known vulnerabilities or audit errors; no exceptions are configured. The audit is network-dependent and does not cover every vulnerability, first-party code, container OS packages, or GitHub Actions themselves. Versions are resolved at run time rather than locked, so this is not reproducible supply-chain provenance. Review findings before integration and record any future exception with an owner and expiry.
