@@ -48,7 +48,7 @@ class EnterpriseGateway:
         self.catalog, self.tenants = deepcopy(catalog), deepcopy(tenants)
         self.max_steps, self.quota = max_steps, quota
         self.audit_anchor_reader = audit_anchor_reader
-        for key, workflow in catalog.items():
+        for key, workflow in self.catalog.items():
             if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_.-]{0,95}", key):
                 raise ValueError("invalid server workflow key")
             ordered = engine.ordered(workflow)
