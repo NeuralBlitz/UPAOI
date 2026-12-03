@@ -33,7 +33,8 @@ class QuotaLedger:
     def __init__(self, path: str | Path, *, tenant_limit: int = 100,
                  principal_limit: int = 25, window_seconds: int = 60,
                  clock: Callable[[], float] = time.time):
-        if (not (1 <= principal_limit <= tenant_limit <= 100_000)
+        if (any(type(value) is not int for value in (tenant_limit, principal_limit, window_seconds))
+                or not (1 <= principal_limit <= tenant_limit <= 100_000)
                 or not (10 <= window_seconds <= 86_400)):
             raise ValueError("invalid admission budget")
         self.tenant_limit, self.principal_limit = tenant_limit, principal_limit
