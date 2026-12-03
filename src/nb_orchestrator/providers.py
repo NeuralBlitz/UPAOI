@@ -134,6 +134,8 @@ class GithubRepositoryReader:
                    "X-GitHub-Api-Version": "2026-03-10"}
         token = self.token_getter()
         if token:
+            if not isinstance(token, str) or len(token)>8192 or any(ord(ch)<33 or ord(ch)>126 for ch in token):
+                raise AuthorizationError("invalid configured GitHub credential")
             headers["Authorization"] = "Bearer " + token
         result = self.transport(f"/repos/{owner}/{repo}", headers, None)
         if result.get("full_name") != name or result.get("html_url") != f"https://github.com/{name}":
@@ -176,6 +178,8 @@ class NotionPageReader:
         token = self.token_getter()
         if not token:
             raise AuthorizationError("UPAOI_NOTION_TOKEN is required for live Notion reads")
+        if not isinstance(token, str) or len(token)>8192 or any(ord(ch)<33 or ord(ch)>126 for ch in token):
+            raise AuthorizationError("invalid configured Notion credential")
         headers = {"Authorization": "Bearer " + token, "Notion-Version": "2022-06-28",
                    "Accept": "application/json", "User-Agent": "NeuralBlitz-UPAOI/0.4.7"}
         page = self.transport(f"/v1/pages/{page_id}", headers, None)
