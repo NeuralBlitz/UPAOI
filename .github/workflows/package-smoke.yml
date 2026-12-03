@@ -1,0 +1,31 @@
+name: Package smoke
+on:
+  pull_request:
+    paths: ['pyproject.toml', 'src/**', '.github/workflows/package-smoke.yml']
+  push:
+    branches: [main]
+    paths: ['pyproject.toml', 'src/**', '.github/workflows/package-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  wheel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build wheel
+        run: |
+          python -m pip install 'build>=1,<2'
+          python -m build --wheel
+      - name: Install in clean environment and exercise installed CLI
+        run: |
+          python -m venv "$RUNNER_TEMP/upaoi-wheel"
+          "$RUNNER_TEMP/upaoi-wheel/bin/python" -m pip install dist/*.whl
+          "$RUNNER_TEMP/upaoi-wheel/bin/python" -m pip check
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/upaoi-wheel/bin/upaoi" agents --db :memory:
