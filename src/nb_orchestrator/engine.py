@@ -32,22 +32,24 @@ class Engine:
         for step in workflow.steps:
             if not re.fullmatch(r"[a-zA-Z][\w-]{0,63}",step.step_id):
                 raise ValueError("invalid step identifier")
-            if step.step_id in step.depends_on or any(d not in by_id for d in step.depends_on):
+            if (len(set(step.depends_on)) != len(step.depends_on)
+                    or step.step_id in step.depends_on or any(d not in by_id for d in step.depends_on)):
                 raise ValueError("invalid dependency")
         result, visited, visiting = [], set(), set()
-        def visit(sid: str) -> None:
-            if sid in visiting:
-                raise ValueError("dependency cycle")
-            if sid in visited:
-                return
-            visiting.add(sid)
-            for dep in by_id[sid].depends_on:
-                visit(dep)
-            visiting.remove(sid)
-            visited.add(sid)
-            result.append(by_id[sid])
         for step in workflow.steps:
-            visit(step.step_id)
+            stack = [(step.step_id, False)]
+            while stack:
+                sid, leaving = stack.pop()
+                if leaving:
+                    visiting.remove(sid)
+                    visited.add(sid)
+                    result.append(by_id[sid])
+                elif sid in visiting:
+                    raise ValueError("dependency cycle")
+                elif sid not in visited:
+                    visiting.add(sid)
+                    stack.append((sid, True))
+                    stack.extend((dep, False) for dep in reversed(by_id[sid].depends_on))
         return result
 
     @staticmethod
