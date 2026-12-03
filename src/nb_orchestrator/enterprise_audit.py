@@ -63,7 +63,10 @@ class AuditJournal:
                 or not all(c in "0123456789abcdef" for c in run_ref)):
             raise ValueError("invalid audit event")
         # Do not accept arbitrary caller-supplied attributes or sensitive payloads.
-        if set(attributes) - {"workflow_key", "status", "reason_code"}:
+        if (type(attributes) is not dict or set(attributes) - {"workflow_key", "status", "reason_code"}
+                or any(type(value) is not str or not 1<=len(value)<=128
+                       or any(ord(ch)<32 or ord(ch)==127 for ch in value)
+                       for value in attributes.values())):
             raise ValueError("unexpected audit attribute")
         raw = self._encode(attributes)
         if len(raw) > 1024:
