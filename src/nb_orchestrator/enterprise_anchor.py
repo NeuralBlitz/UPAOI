@@ -28,7 +28,19 @@ class ExternalAnchorFile:
                 raw = stream.read(self.max_bytes + 1)
             if len(raw) > self.max_bytes:
                 raise ValueError("oversized anchor")
-            parsed = json.loads(raw.decode("utf-8"))
+            def unique_members(pairs):
+                result = {}
+                for key, value in pairs:
+                    if key in result:
+                        raise ValueError("duplicate checkpoint member")
+                    result[key] = value
+                return result
+
+            def reject_constant(value):
+                raise ValueError("invalid checkpoint constant")
+
+            parsed = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_members,
+                                parse_constant=reject_constant)
             if not isinstance(parsed, dict):
                 raise ValueError("anchor must be an object")
             return parsed
