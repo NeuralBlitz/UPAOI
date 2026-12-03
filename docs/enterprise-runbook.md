@@ -120,3 +120,15 @@ SQLite execution Store under its own RLock. A closed or broken database must
 produce sanitized HTTP 503. Treat liveness as process-only; readiness does not
 validate the hosted IdP or external GitHub/Notion APIs. Keep the M3 staging
 release gate open until those external checks are independently exercised.
+
+## M3.11 — Pre-merge hosted CI check
+
+Before integrating a PR, run `upaoi ci-premerge --pr-number N --expected-head
+<FULL_40_HEX_SHA> --expected-main <FULL_40_HEX_MAIN_SHA>` from an authenticated
+operator workstation. This tool does **not** change GitHub state. A nonzero
+exit/`HOLD` is a mandatory stop; the diagnostic reason is deliberately generic.
+Even `CI_EVIDENCE_VERIFIED` is only a confirmation of hosted test metadata,
+not approval to merge or deploy. Independent review, protected-branch rules,
+new-merge-commit CI and M3 live provider acceptance remain separate.
+
+[Read exact evidence and incident procedures](m3-ci-evidence-gate.md).

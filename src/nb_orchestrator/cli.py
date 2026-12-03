@@ -36,8 +36,11 @@ def demo(db: str) -> dict:
 
 def main() -> None:
     p=argparse.ArgumentParser(description="NeuralBlitz UPAOI local prototype")
-    p.add_argument("command",choices=["demo","agents","sources","health","audit-verify","audit-anchor","preflight","preflight-challenge","preflight-attest","preflight-verify","preflight-issue","preflight-verify-once","preflight-correlate","preflight-reconcile","preflight-review-issue","preflight-review-verify-once","preflight-review-ledger-snapshot","preflight-review-checkpoint-verify"])
+    p.add_argument("command",choices=["demo","agents","sources","health","audit-verify","audit-anchor","preflight","preflight-challenge","preflight-attest","preflight-verify","preflight-issue","preflight-verify-once","preflight-correlate","preflight-reconcile","preflight-review-issue","preflight-review-verify-once","preflight-review-ledger-snapshot","preflight-review-checkpoint-verify","ci-premerge"])
     p.add_argument("--db",default=":memory:")
+    p.add_argument("--pr-number", type=int, help="UPAOI pull request number for read-only CI evidence check")
+    p.add_argument("--expected-head", help="Exact current 40-hex pull request head commit SHA")
+    p.add_argument("--expected-main", help="Exact current 40-hex main commit SHA")
     p.add_argument("--audit-db",help="Existing gateway audit SQLite file")
     p.add_argument("--anchor-file",help="External signed anchor JSON (audit-verify only)")
     p.add_argument("--principal-id",default="local-cli",help="Operator-scoped local identity label; NOT authentication")
@@ -54,7 +57,18 @@ def main() -> None:
     p.add_argument("--review-ledger-db",help="Private verifier-owned SQLite database for M3.7 one-time reviewer challenges")
     p.add_argument("--review-anchor-file",help="Separately signed external M3.8 checkpoint evidence JSON (private file)")
     args=p.parse_args()
-    if args.command=="demo":
+    if args.command=="ci-premerge":
+        from .ci_gate import check_ci_premerge
+        if args.pr_number is None or not args.expected_head or not args.expected_main:
+            p.error("CI evidence requires --pr-number, --expected-head and --expected-main")
+        try:
+            evidence = check_ci_premerge(args.pr_number, args.expected_head, args.expected_main)
+        except ValueError:
+            p.error("invalid UPAOI CI evidence request")
+        print(json.dumps(evidence, indent=2, ensure_ascii=False))
+        if evidence["state"] != "CI_EVIDENCE_VERIFIED":
+            raise SystemExit(2)
+    elif args.command=="demo":
         print(json.dumps(demo(args.db),indent=2,ensure_ascii=False))
     elif args.command=="agents":
         from .agent_workflow import demo_agents
