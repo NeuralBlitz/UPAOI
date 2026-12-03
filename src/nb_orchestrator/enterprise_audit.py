@@ -93,7 +93,7 @@ class AuditJournal:
         rows = self.connection.execute(
             "SELECT seq,event_type,run_ref,attributes,at,previous_mac,mac "
             "FROM gateway_audit ORDER BY seq"
-        ).fetchall()
+        )
         for seq, event_type, run_ref, attributes, stamp, previous_mac, mac in rows:
             try:
                 data = json.loads(attributes)
@@ -107,7 +107,7 @@ class AuditJournal:
                 raise AuditIntegrityError(f"audit chain corrupted at sequence {seq}")
             expected += 1
             previous = mac
-        return {"valid": True, "count": len(rows), "tip_mac": previous}
+        return {"valid": True, "count": expected - 1, "tip_mac": previous}
 
     @synchronized
     def issue_anchor(self) -> dict[str, Any]:
