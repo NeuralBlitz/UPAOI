@@ -8,6 +8,7 @@ permission to execute consequential external writes.
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 import re
 from dataclasses import dataclass
 from typing import Any, Callable
@@ -66,7 +67,7 @@ class SpecialistRuntime:
             raise ValueError("duplicate specialist")
         if reviewer_id == contract.agent_id or not reviewer_id:
             raise ValueError("reviewer identity must differ from worker")
-        self._contracts[contract.agent_id] = contract
+        self._contracts[contract.agent_id] = deepcopy(contract)
         self._handlers[contract.agent_id] = handler
         self._reviewers[contract.agent_id] = (reviewer_id, reviewer)
 
@@ -76,7 +77,11 @@ class SpecialistRuntime:
             raw = json.dumps(value, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
         except (ValueError, TypeError, OverflowError):
             raise DispatchDenied("handoff must contain ordinary JSON data") from None
-        if len(raw.encode("utf-8")) > limit:
+        try:
+            size = len(raw.encode("utf-8"))
+        except UnicodeError:
+            raise DispatchDenied("handoff contains invalid Unicode") from None
+        if size > limit:
             raise DispatchDenied("handoff exceeds configured byte limit")
         return json.loads(raw)
 
