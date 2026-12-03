@@ -59,11 +59,12 @@ class Store:
         """)
         # Additive migration. Pre-0.3 executions retain principal_id=NULL and are
         # deliberately inaccessible until an operator performs a trusted migration.
-        columns = {row[1] for row in self.connection.execute("PRAGMA table_info(executions)")}
-        for column in ("principal_id", "claim_token"):
-            if column not in columns:
-                self.connection.execute(f"ALTER TABLE executions ADD COLUMN {column} TEXT")
-        self.connection.commit()
+        with self.connection:
+            self.connection.execute("BEGIN IMMEDIATE")
+            columns = {row[1] for row in self.connection.execute("PRAGMA table_info(executions)")}
+            for column in ("principal_id", "claim_token"):
+                if column not in columns:
+                    self.connection.execute(f"ALTER TABLE executions ADD COLUMN {column} TEXT")
 
     @synchronized
     def ping(self) -> None:
