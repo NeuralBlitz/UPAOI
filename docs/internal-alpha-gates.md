@@ -122,3 +122,18 @@ logging** and does not authorize production or release. See
   provider log review, key rotation and security approval.
 
 See [M3.7 runbook](m3-review-one-time.md). **M3 remains NO-GO**.
+
+
+## v0.4.10 — M3.8 offline independent checkpoint comparison
+
+- [x] Deterministically snapshot all M3.7 issued/consumed challenge rows inside
+  one SQLite read transaction; return SHA-256 and counts without raw IDs.
+- [x] Check separately signed Ed25519 checkpoint against pinned signer key,
+  ledger label, one-hour expiry and independently protected accepted-count floor.
+- [x] Reject mismatched current DB state, signed payload tampering, missing
+  checkpoint, bad file permissions or invalid counter; never approve releases.
+- [ ] Actual signer custody, independent high-water retention, automatic notarization
+  and recovery drills, cross-host authoritative consensus, original provider
+  evidence and live IdP/Notion/GitHub staging exercise.
+
+[Read M3.8 security runbook](m3-review-external-checkpoints.md). **NO-GO.**

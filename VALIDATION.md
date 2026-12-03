@@ -143,3 +143,20 @@ python -m compileall -q src
 - CI is **pending** until the exact feature commit is hosted on GitHub.
 - **No live IdP or provider/admin record exercise** is claimed; independent
   external records and key custody are required before M3 acceptance.
+
+
+## v0.4.10 — M3.8 external checkpoint protocol (2026-12-02)
+
+- Local Python 3.13.5 regression suite: **248/248 passed** (236 baseline + 12
+  new M3.8 offline tests) on a clean editable installation, with legacy
+  SQLite connection ResourceWarnings still present in older tests.
+- New test cases verify exact signed snapshot, signer/public-key pinning,
+  monotone accepted floor, content tamper, missing/corrupt/unsafe ledger,
+  future/expired checkpoint and CLI redaction, plus simulated rollback to an
+  older but still correctly signed state.
+- Security nonclaim: if floor remains stale, that older signed state **can
+  still verify**. Cross-host replay protection and independent checkpoint
+  retention cannot be proven by a local unit test.
+- No live IdP or provider access, external notary, secret custody, or
+  production deployment was exercised. GitHub CI must be verified separately
+  on the exact branch and merged commit.

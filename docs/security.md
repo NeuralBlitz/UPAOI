@@ -70,3 +70,16 @@ reviewer's signature still authenticates an *assertion*, not real provider logs.
 Copies/restores of older databases, colluding privileged administrators and
 separate verifier instances without shared state can still replay assertions.
 Do not treat a successful acceptance as a release or external-write grant.
+
+
+### M3.8 offline signed ledger checkpoint boundary
+
+An independently pinned Ed25519 signer may certify an exact digest/count
+snapshot of one M3.7 verifier ledger. The checker compares this snapshot
+against current rows, plus a separately controlled minimum accepted count.
+It can detect an older/different restored database only when the current
+checkpoint and high-water mark remain protected beyond the verifier host.
+There is no automatic checkpoint signing, externally immutable registry,
+cross-verifier fencing, or global exactly-once delivery. The status always
+remains non-authoritative for production. See
+[M3.8 checkpoint procedure](m3-review-external-checkpoints.md).

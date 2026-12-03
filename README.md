@@ -1,4 +1,4 @@
-# NeuralBlitz UPAOI — governed agent orchestration Enterprise Pilot Candidate v0.4.9
+# NeuralBlitz UPAOI — governed agent orchestration Enterprise Pilot Candidate v0.4.10
 
 [![Test UPAOI](https://github.com/NeuralBlitz/UPAOI/actions/workflows/ci.yml/badge.svg)](https://github.com/NeuralBlitz/UPAOI/actions/workflows/ci.yml)
 
@@ -80,7 +80,7 @@ Use `upaoi agents` to exercise the two-step pipeline and inspect accepted output
 
 ## Development workflow
 
-`main` includes the merged v0.3 security and agent-handoff implementation ([PR #2](https://github.com/NeuralBlitz/UPAOI/pull/2)). The enterprise v0.4 gateway and M3.1–M3.5 controls are merged through v0.4.8 on `main`, but are not deployed or certified. Improvements are proposed on new branches and verified through CI before merging. Do not merge into `main` or deploy production changes without explicit authorization.
+`main` includes the merged v0.3 security and agent-handoff implementation ([PR #2](https://github.com/NeuralBlitz/UPAOI/pull/2)). The enterprise v0.4 gateway and M3.1–M3.8 code controls are integrated into `main`, but are not deployed or certified. Improvements are proposed on new branches and verified through CI before merging. Do not merge into `main` or deploy production changes without explicit authorization.
 
 ## Repository layout
 
@@ -252,3 +252,19 @@ ledgers fail closed. See [M3.7 one-use runbook](docs/m3-review-one-time.md).
 reviewer assertion, not provider record authenticity, live staging coverage,
 security signoff or deployment approval. The older stateless
 `preflight-reconcile` remains available and is *not* replay safe.
+
+
+## M3.8 — externally signed verifier-ledger checkpoints (v0.4.10)
+
+The offline operator command `upaoi preflight-review-ledger-snapshot` streams
+all issued/accepted M3.7 challenge rows into a deterministic SHA-256 state digest.
+A separately controlled Ed25519 signer may sign that snapshot;
+`upaoi preflight-review-checkpoint-verify` then compares the *exact* live
+ledger state and its accepted-count high-water mark against the pinned signed
+statement. No raw challenges or source content appear in output.
+
+This detects a ledger restore that differs from the **current retained
+checkpoint**, provided the signer and the independently pinned minimum accepted
+count are not rolled back together. It cannot prove independent retention or
+stop replay on cloned hosts, and it does not automatically notarize each
+acceptance. See [M3.8 recovery and external checkpoint runbook](docs/m3-review-external-checkpoints.md). Live M3 and production remain NO-GO.
