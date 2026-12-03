@@ -143,7 +143,7 @@ def verify_ci_evidence(pr_number: int, expected_head: str, expected_main: str,
     def check_refs() -> str | None:
         pr = get(f"/repos/NeuralBlitz/UPAOI/pulls/{pr_number}")
         main_ref = get("/repos/NeuralBlitz/UPAOI/git/ref/heads/main")
-        if (not isinstance(pr, dict) or pr.get("number") != pr_number
+        if (not isinstance(pr, dict) or type(pr.get("number")) is not int or pr.get("number") != pr_number
                 or not isinstance(main_ref, dict)
                 or not isinstance(main_ref.get("object"), dict)
                 or main_ref["object"].get("sha") != expected_main):
