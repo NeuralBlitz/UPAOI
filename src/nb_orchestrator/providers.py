@@ -183,8 +183,8 @@ class NotionPageReader:
             raise DataIntegrityError("Notion page identity mismatch")
         blocks = self.transport(f"/v1/blocks/{page_id}/children", headers, {"page_size": "25"})
         items = blocks.get("results")
-        if not isinstance(items, list):
-            raise DataIntegrityError("Notion children response missing results")
+        if not isinstance(items, list) or len(items) > 25:
+            raise DataIntegrityError("Notion children response outside requested bounds")
         pieces: list[str] = []
         nested = False
         for item in items:
