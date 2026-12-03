@@ -6,7 +6,7 @@ import json
 import subprocess
 import sys
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
 from nb_orchestrator.ci_gate import (CiEvidenceUnavailable, REPOSITORY,
                                       check_ci_premerge, github_json, verify_ci_evidence)
@@ -138,6 +138,36 @@ class CiGateContractTests(unittest.TestCase):
             verdict = check_ci_premerge(22, HEAD, MAIN)
         self.assertEqual(verdict["state"], "HOLD")
         self.assertNotIn("TOKEN_SECRET", json.dumps(verdict))
+
+    def test_actual_get_adapter_permits_only_canonical_query_endpoints(self):
+        response = MagicMock()
+        response.status = 200
+        response.read.return_value = b'{"ok": true}'
+        response.__enter__.return_value = response
+        opener = MagicMock()
+        opener.open.return_value = response
+        with patch("nb_orchestrator.ci_gate.build_opener", return_value=opener):
+            for path in (
+                f"{ROOT}/pulls/22",
+                f"{ROOT}/git/ref/heads/main",
+                f"{ROOT}/actions/runs?head_sha={HEAD}&event=pull_request&per_page=100",
+                f"{ROOT}/actions/runs?head_sha={MAIN}&event=push&per_page=100",
+                f"{ROOT}/actions/runs/992/jobs?per_page=100",
+            ):
+                with self.subTest(path=path):
+                    self.assertEqual(github_json(path), {"ok": True})
+                    self.assertEqual(opener.open.call_args.args[0].full_url,
+                                     "https://api.github.com" + path)
+
+    def test_actual_get_adapter_rejects_query_injection_and_unexpected_paths(self):
+        for path in (
+            f"{ROOT}/actions/runs?head_sha={HEAD}&event=push&per_page=100&other=true",
+            f"{ROOT}/actions/runs?head_sha={HEAD}&event=delete&per_page=100",
+            f"{ROOT}/actions/runs/992/jobs?per_page=100&extra=1",
+            f"{ROOT}/pulls/22/../other",
+        ):
+            with self.subTest(path=path), self.assertRaises(CiEvidenceUnavailable):
+                github_json(path)
 
     def test_cli_offline_invalid_configuration_never_fetches(self):
         result = subprocess.run([sys.executable, "-m", "nb_orchestrator.cli", "ci-premerge",

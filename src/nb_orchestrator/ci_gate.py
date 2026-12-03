@@ -17,6 +17,14 @@ REPOSITORY = "NeuralBlitz/UPAOI"
 WORKFLOW = "Test UPAOI"
 REQUIRED_JOBS = frozenset({"unit-tests (3.10)", "unit-tests (3.12)", "unit-tests (3.13)"})
 _SHA = re.compile(r"[0-9a-f]{40}\Z")
+# Accept *only* the precisely constructed endpoint/query shapes. Broad query
+# allowance would let a future caller smuggle unrelated API paths or parameters.
+_ALLOWED_PATHS = (
+    re.compile(r"/repos/NeuralBlitz/UPAOI/pulls/[1-9][0-9]{0,6}\Z"),
+    re.compile(r"/repos/NeuralBlitz/UPAOI/git/ref/heads/main\Z"),
+    re.compile(r"/repos/NeuralBlitz/UPAOI/actions/runs\?head_sha=[0-9a-f]{40}&event=(?:push|pull_request)&per_page=100\Z"),
+    re.compile(r"/repos/NeuralBlitz/UPAOI/actions/runs/[1-9][0-9]{0,15}/jobs\?per_page=100\Z"),
+)
 
 
 class CiEvidenceUnavailable(Exception):
@@ -45,7 +53,7 @@ class _NoRedirect(HTTPRedirectHandler):
 
 def github_json(path: str) -> dict[str, Any]:
     """Bounded GET to a fixed official host. Never expose tokens or error bodies."""
-    if not path.startswith("/repos/NeuralBlitz/UPAOI/") or "?" in path or ".." in path:
+    if not isinstance(path, str) or not any(rule.fullmatch(path) for rule in _ALLOWED_PATHS):
         raise CiEvidenceUnavailable("invalid CI evidence resource")
     token = os.environ.get("UPAOI_GITHUB_TOKEN", "")
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "UPAOI-CI-Evidence/1",
