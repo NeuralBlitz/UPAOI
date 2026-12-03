@@ -6,6 +6,7 @@ use separate, least-privilege credentials supplied by the operator at runtime.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 from dataclasses import dataclass, field
@@ -45,13 +46,17 @@ class ReadOnlyTransport:
     def __post_init__(self) -> None:
         if self.host not in ("https://api.github.com", "https://api.notion.com"):
             raise ValueError("transport host not permitted")
-        if self.timeout_seconds <= 0 or not 0 < self.max_json_bytes <= 4_194_304:
+        if (type(self.timeout_seconds) not in (int, float) or not math.isfinite(self.timeout_seconds)
+                or not 0 < self.timeout_seconds <= 120
+                or type(self.max_json_bytes) is not int or not 0 < self.max_json_bytes <= 4_194_304):
             raise ValueError("invalid resource limit")
 
     def get(self, path: str, headers: dict[str, str], params: dict[str, str] | None = None) -> dict[str, Any]:
         # Paths are constructed by adapter code, never accepted as caller URL input.
         if not path.startswith("/") or ".." in path or "//" in path or "\\" in path or "?" in path:
             raise ValueError("invalid API path")
+        if not re.fullmatch(r"/[A-Za-z0-9_./-]+", path):
+            raise ValueError("invalid API path encoding")
         url = self.host + path
         if params:
             url += "?" + urlencode(params)
