@@ -1,5 +1,6 @@
 """Contract-aware capability catalog and deterministic candidate ranking."""
 from __future__ import annotations
+from copy import deepcopy
 from .models import Capability
 
 
@@ -14,12 +15,12 @@ class Registry:
             raise ValueError("reliability must be between 0 and 1")
         if capability.id in self._items:
             raise ValueError(f"duplicate capability: {capability.id}")
-        self._items[capability.id] = capability
+        self._items[capability.id] = deepcopy(capability)
 
     def get(self, capability_id: str) -> Capability:
         if capability_id not in self._items:
             raise KeyError(f"unknown capability: {capability_id}")
-        return self._items[capability_id]
+        return deepcopy(self._items[capability_id])
 
     def suggest(self, tags: set[str], allowed: set[str], *, max_risk: str = "P0") -> list[Capability]:
         """Rank only admissible capabilities; ranking never grants permission."""
@@ -29,4 +30,4 @@ class Registry:
         items = [c for c in self._items.values()
                  if c.healthy and c.id in allowed and risk_value[c.risk] <= risk_value[max_risk]
                  and bool(set(c.tags) & tags)]
-        return sorted(items, key=lambda c: (-len(set(c.tags) & tags), -c.reliability, c.id))
+        return deepcopy(sorted(items, key=lambda c: (-len(set(c.tags) & tags), -c.reliability, c.id)))
