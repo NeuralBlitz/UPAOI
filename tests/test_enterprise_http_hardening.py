@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from nb_orchestrator.enterprise_gateway import EnterpriseGateway
 from nb_orchestrator.enterprise_http import create_app
+from nb_orchestrator.enterprise_quota import AdmissionQuotaUnavailable
 from nb_orchestrator.store import Store
 
 
@@ -35,6 +36,12 @@ class HttpAdmissionHardeningTests(unittest.TestCase):
         self.gateway.execute.assert_called_once_with(
             token="TEST_ONLY", workflow_key="source-inventory", client_request_id="stable-1",
         )
+
+    def test_quota_clock_failure_returns_sanitized_503(self):
+        self.gateway.execute.side_effect = AdmissionQuotaUnavailable("internal details")
+        response = self.client.post("/v1/runs", content=self.body, headers=self.headers)
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {"detail": "service admission unavailable"})
 
     def test_duplicate_request_id_is_rejected_before_dispatch(self):
         raw = (b'{"workflow_key":"source-inventory","request_id":"good",'

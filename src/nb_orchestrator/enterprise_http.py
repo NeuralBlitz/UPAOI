@@ -15,7 +15,7 @@ from .enterprise_auth import AuthenticationDenied
 from .enterprise_keysets import KeysetRejected
 from .enterprise_audit import AuditIntegrityError
 from .enterprise_gateway import AuthorizationDenied, EnterpriseGateway
-from .enterprise_quota import AdmissionQuotaExceeded
+from .enterprise_quota import AdmissionQuotaExceeded, AdmissionQuotaUnavailable
 
 
 def create_app(gateway: EnterpriseGateway, *, max_body_bytes: int = 4096,
@@ -117,6 +117,8 @@ def create_app(gateway: EnterpriseGateway, *, max_body_bytes: int = 4096,
         except AdmissionQuotaExceeded as exc:
             raise HTTPException(status_code=429, detail="request admission limit reached",
                                 headers={"Retry-After": str(exc.retry_after_seconds)}) from None
+        except AdmissionQuotaUnavailable:
+            raise HTTPException(status_code=503, detail="service admission unavailable") from None
         except AuditIntegrityError:
             # Audit rollback/missing checkpoints disable admission; no provider call.
             raise HTTPException(status_code=503, detail="service audit integrity unavailable") from None
