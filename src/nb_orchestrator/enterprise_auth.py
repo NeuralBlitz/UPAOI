@@ -7,6 +7,7 @@ Never accept an algorithm, issuer, audience or tenant from an untrusted request.
 from __future__ import annotations
 
 import time
+from urllib.parse import urlsplit
 from dataclasses import dataclass
 from typing import Any
 
@@ -31,7 +32,12 @@ class OidcVerifier:
                  tenant_claim: str = "tenant_id", max_token_lifetime: int = 900,
                  leeway_seconds: int = 30) -> None:
         import jwt
-        if not issuer.startswith("https://") or not audience or not tenant_claim:
+        if not isinstance(issuer, str) or not isinstance(audience, str) or not isinstance(tenant_claim, str):
+            raise ValueError("invalid trusted OIDC configuration")
+        parsed = urlsplit(issuer)
+        if (parsed.scheme != "https" or not parsed.hostname or parsed.username is not None
+                or parsed.password is not None or parsed.query or parsed.fragment
+                or any(ch.isspace() for ch in issuer) or not audience or not tenant_claim):
             raise ValueError("OIDC issuer must be HTTPS with a configured audience and tenant claim")
         if not (0 <= leeway_seconds <= 60 and 30 <= max_token_lifetime <= 3600):
             raise ValueError("OIDC token validity bounds outside security policy")
