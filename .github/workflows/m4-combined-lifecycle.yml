@@ -1,0 +1,38 @@
+name: M4 combined lease and effect lifecycle
+on:
+  pull_request:
+    paths: ['migrations/m4-*.sql', 'tests/postgres/m4-*.sql', '.github/workflows/m4-combined-lifecycle.yml']
+  push:
+    branches: [main]
+    paths: ['migrations/m4-*.sql', 'tests/postgres/m4-*.sql', '.github/workflows/m4-combined-lifecycle.yml']
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local-ci-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run combined migration and lifecycle regression
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for module in journal fencing effect-ledger fenced-effects lease-renewal effect-registration journal-consistency; do
+            docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres < "migrations/m4-$module.sql"
+          done
+          for module in journal fencing effect-ledger fenced-effects lease-renewal effect-registration journal-consistency combined-lifecycle; do
+            docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres < "tests/postgres/m4-$module.sql"
+          done

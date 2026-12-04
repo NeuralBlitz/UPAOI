@@ -1,0 +1,46 @@
+name: m4_pg_leases driver integration
+on:
+  pull_request:
+    paths: ['src/nb_orchestrator/m4_pg_leases.py', 'tests/postgres/m4_pg_leases.py', '.github/workflows/m4-pg-leases.yml', 'migrations/m4-*.sql']
+  push:
+    branches: [main]
+    paths: ['src/nb_orchestrator/m4_pg_leases.py', 'tests/postgres/m4_pg_leases.py', '.github/workflows/m4-pg-leases.yml', 'migrations/m4-*.sql']
+permissions:
+  contents: read
+jobs:
+  driver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local-ci-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install project and test-only driver
+        run: python -m pip install -e . 'psycopg[binary]>=3.2,<4'
+      - name: Apply candidate migrations
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for module in journal fencing effect-ledger fenced-effects lease-renewal effect-registration journal-consistency; do
+            docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres < "migrations/m4-$module.sql"
+          done
+      - name: Exercise real driver against disposable database
+        env:
+          TEST_DSN: postgresql://postgres:local-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/postgres
+        run: python "tests/postgres/m4_pg_leases.py"
