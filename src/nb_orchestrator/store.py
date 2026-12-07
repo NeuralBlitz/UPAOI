@@ -36,34 +36,39 @@ class Store:
         self._lock = threading.RLock()
         # Safe within a multi-threaded ASGI worker only with method-level lock.
         self.connection = sqlite3.connect(str(path), timeout=10, check_same_thread=False)
-        self.connection.execute("PRAGMA foreign_keys=ON")
-        self.connection.execute("PRAGMA busy_timeout=10000")
-        self.connection.executescript("""
-        CREATE TABLE IF NOT EXISTS executions (
-            request_id TEXT PRIMARY KEY, workflow_id TEXT NOT NULL,
-            workflow_version TEXT NOT NULL, spec_digest TEXT NOT NULL,
-            status TEXT NOT NULL, reason TEXT, updated_at TEXT NOT NULL,
-            principal_id TEXT, claim_token TEXT
-        );
-        CREATE TABLE IF NOT EXISTS step_results (
-            request_id TEXT NOT NULL REFERENCES executions(request_id),
-            step_id TEXT NOT NULL, result_json TEXT NOT NULL, updated_at TEXT NOT NULL,
-            PRIMARY KEY (request_id, step_id)
-        );
-        CREATE TABLE IF NOT EXISTS events (
-            seq INTEGER PRIMARY KEY AUTOINCREMENT,
-            request_id TEXT NOT NULL REFERENCES executions(request_id),
-            event_type TEXT NOT NULL, step_id TEXT, detail_json TEXT NOT NULL,
-            created_at TEXT NOT NULL
-        );
-        """)
-        # Additive migration. Pre-0.3 executions retain principal_id=NULL and are
-        # deliberately inaccessible until an operator performs a trusted migration.
-        columns = {row[1] for row in self.connection.execute("PRAGMA table_info(executions)")}
-        for column in ("principal_id", "claim_token"):
-            if column not in columns:
-                self.connection.execute(f"ALTER TABLE executions ADD COLUMN {column} TEXT")
-        self.connection.commit()
+        try:
+            self.connection.execute("PRAGMA foreign_keys=ON")
+            self.connection.execute("PRAGMA busy_timeout=10000")
+            self.connection.executescript("""
+            CREATE TABLE IF NOT EXISTS executions (
+                request_id TEXT PRIMARY KEY, workflow_id TEXT NOT NULL,
+                workflow_version TEXT NOT NULL, spec_digest TEXT NOT NULL,
+                status TEXT NOT NULL, reason TEXT, updated_at TEXT NOT NULL,
+                principal_id TEXT, claim_token TEXT
+            );
+            CREATE TABLE IF NOT EXISTS step_results (
+                request_id TEXT NOT NULL REFERENCES executions(request_id),
+                step_id TEXT NOT NULL, result_json TEXT NOT NULL, updated_at TEXT NOT NULL,
+                PRIMARY KEY (request_id, step_id)
+            );
+            CREATE TABLE IF NOT EXISTS events (
+                seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                request_id TEXT NOT NULL REFERENCES executions(request_id),
+                event_type TEXT NOT NULL, step_id TEXT, detail_json TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            """)
+            # Additive migration. Pre-0.3 executions retain principal_id=NULL and are
+            # deliberately inaccessible until an operator performs a trusted migration.
+            columns = {row[1] for row in self.connection.execute("PRAGMA table_info(executions)")}
+            for column in ("principal_id", "claim_token"):
+                if column not in columns:
+                    self.connection.execute(f"ALTER TABLE executions ADD COLUMN {column} TEXT")
+            self.connection.commit()
+        except BaseException:
+            self.connection.close()
+            raise
+
 
     @synchronized
     def ping(self) -> None:

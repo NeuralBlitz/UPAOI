@@ -53,6 +53,7 @@ class OidcVerifier:
             if (not isinstance(kid, str) or not kid or len(kid) > 128 or kid in keys
                     or key.get("kty") != "RSA" or key.get("alg") != "RS256"
                     or key.get("use", "sig") != "sig"
+                    or ("key_ops" in key and key["key_ops"] != ["verify"])
                     or any(private in key for private in ("d", "p", "q", "dp", "dq", "qi"))):
                 raise ValueError("only unique RSA public signing keys with RS256 are permitted")
             try:
