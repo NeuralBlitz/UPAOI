@@ -92,11 +92,11 @@ def create_app(gateway: EnterpriseGateway, *, max_body_bytes: int = 4096,
                     result[key] = value
                 return result
 
-            document = json.loads(b"".join(chunks), object_pairs_hook=unique_members)
+            document = json.loads(b"".join(chunks).decode("utf-8"), object_pairs_hook=unique_members)
             if (not isinstance(document, dict) or set(document) != {"workflow_key", "request_id"}
                     or not all(isinstance(v, str) for v in document.values())):
                 raise ValueError("unexpected request payload")
-        except (ValueError, UnicodeDecodeError):
+        except (ValueError, UnicodeDecodeError, RecursionError):
             raise HTTPException(status_code=400, detail="invalid request payload") from None
         # A duplicate Authorization header creates ambiguous credentials.
         if sum(k.lower() == b"authorization" for k, _ in request.scope.get("headers", [])) != 1:
