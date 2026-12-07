@@ -33,7 +33,10 @@ class SpecialistContract:
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[A-Za-z][\w.-]{0,63}", self.agent_id):
             raise ValueError("invalid agent identifier")
-        if not self.version or self.max_payload_bytes <= 0 or self.max_output_bytes <= 0:
+        if (not self.version or type(self.max_payload_bytes) is not int
+                or type(self.max_output_bytes) is not int
+                or not 1 <= self.max_payload_bytes <= 1_048_576
+                or not 1 <= self.max_output_bytes <= 1_048_576):
             raise ValueError("invalid specialist contract bounds")
         Draft202012Validator.check_schema(self.input_schema)
         Draft202012Validator.check_schema(self.output_schema)
