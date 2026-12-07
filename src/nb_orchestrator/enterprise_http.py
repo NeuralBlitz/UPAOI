@@ -103,7 +103,7 @@ def create_app(gateway: EnterpriseGateway, *, max_body_bytes: int = 4096,
         if sum(k.lower() == b"authorization" for k, _ in request.scope.get("headers", [])) != 1:
             raise HTTPException(status_code=401, detail="missing or ambiguous bearer credential")
         bearer = request.headers.get("authorization", "")
-        if not bearer.startswith("Bearer ") or len(bearer) > 8200:
+        if not bearer.startswith("Bearer ") or not 7 < len(bearer) <= 8200 or any(ch.isspace() for ch in bearer[7:]):
             raise HTTPException(status_code=401, detail="missing or invalid bearer token")
         try:
             result = await run_in_threadpool(
