@@ -6,6 +6,7 @@ OIDC issuer key lifecycle management. No OAuth flows or tokens are logged.
 from __future__ import annotations
 
 import json
+import sqlite3
 from importlib.metadata import PackageNotFoundError, version as distribution_version
 from collections.abc import Callable
 from contextlib import asynccontextmanager
@@ -119,6 +120,8 @@ def create_app(gateway: EnterpriseGateway, *, max_body_bytes: int = 4096,
                                 headers={"Retry-After": str(exc.retry_after_seconds)}) from None
         except AdmissionQuotaUnavailable:
             raise HTTPException(status_code=503, detail="service admission unavailable") from None
+        except sqlite3.Error:
+            raise HTTPException(status_code=503, detail="service storage unavailable") from None
         except AuditIntegrityError:
             # Audit rollback/missing checkpoints disable admission; no provider call.
             raise HTTPException(status_code=503, detail="service audit integrity unavailable") from None
