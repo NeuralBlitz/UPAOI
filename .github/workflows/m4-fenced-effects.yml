@@ -1,0 +1,38 @@
+name: M4 fenced effects integration
+on:
+  pull_request:
+    paths: ['migrations/m4-*.sql', 'tests/postgres/m4-*.sql', '.github/workflows/m4-fenced-effects.yml']
+  push:
+    branches: [main]
+    paths: ['migrations/m4-*.sql', 'tests/postgres/m4-*.sql', '.github/workflows/m4-fenced-effects.yml']
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local-ci-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Apply all four prototype migrations and exercise contracts
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for module in journal fencing effect-ledger fenced-effects; do
+            docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres < "migrations/m4-$module.sql"
+          done
+          for module in journal fencing effect-ledger fenced-effects; do
+            docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres < "tests/postgres/m4-$module.sql"
+          done

@@ -1,0 +1,33 @@
+name: m4-fencing PostgreSQL contract
+on:
+  pull_request:
+    paths: ['migrations/m4-fencing.sql', 'tests/postgres/m4-fencing.sql', '.github/workflows/m4-fencing.yml']
+  push:
+    branches: [main]
+    paths: ['migrations/m4-fencing.sql', 'tests/postgres/m4-fencing.sql', '.github/workflows/m4-fencing.yml']
+permissions:
+  contents: read
+jobs:
+  postgres-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local-ci-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Apply isolated schema and exercise SQL contract
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres < migrations/m4-fencing.sql
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres < tests/postgres/m4-fencing.sql
