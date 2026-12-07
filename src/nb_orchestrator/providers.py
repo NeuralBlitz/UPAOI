@@ -136,9 +136,11 @@ class GithubRepositoryReader:
         branch = result.get("default_branch")
         if not isinstance(branch, str) or not branch:
             raise DataIntegrityError("GitHub default branch missing")
+        if any(type(result.get(field)) is not bool for field in ("private", "archived")):
+            raise DataIntegrityError("GitHub repository boolean metadata invalid")
         return {"provider": "github", "full_name": name, "url": result["html_url"],
-                "default_branch": branch, "private": bool(result.get("private", False)),
-                "archived": bool(result.get("archived", False))}
+                "default_branch": branch, "private": result["private"],
+                "archived": result["archived"]}
 
 
 def canonical_page_id(value: str) -> str:
